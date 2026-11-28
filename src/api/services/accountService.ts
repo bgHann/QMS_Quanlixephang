@@ -1,10 +1,14 @@
 import axios from 'axios';
 import type { PageResult } from '../../types/common';
-import type { Account, AccountListParams, AccountQuery } from '../../types/account';
+import type {
+  Account,
+  AccountCreateBody,
+  AccountUpdateBody,
+  AccountListParams,
+  AccountQuery,
+} from '../../types/account';
 import { accountsMock } from '../../mock/accounts.mock';
-import type { AccountCreateBody } from '../../types/account';
 import { rolesMock } from '../../mock/roles.mock';
-
 const USE_MOCK = true; // đổi false khi backend sẵn sàng
 const delay = <T>(data: T, ms = 300) =>
   new Promise<T>((resolve) => setTimeout(() => resolve(data), ms));
@@ -50,9 +54,28 @@ export const accountService = {
       status: body.status,
       roleId: body.roleId,
       roleName: rolesMock.find((r) => r.roleId === body.roleId)?.roleName ?? '',
+      counterIds: body.counterIds,
     };
     db = [account, ...db];
     return delay(account);
+  },
+  async update(accountId: string, body: AccountUpdateBody): Promise<Account> {
+    if (!USE_MOCK) {
+      const res = await axios.put(`/api/v1/accounts/${accountId}`, body);
+      return res.data.data;
+    }
+    const current = db.find((a) => a.accountId === accountId);
+    if (!current) throw new Error('Không tìm thấy tài khoản');
+    if (db.some((a) => a.username === body.username && a.accountId !== accountId)) {
+      throw new Error('Tên đăng nhập đã tồn tại');
+    }
+    const updated: Account = {
+      ...current,
+      ...body,
+      roleName: rolesMock.find((r) => r.roleId === body.roleId)?.roleName ?? current.roleName,
+    };
+    db = db.map((a) => (a.accountId === accountId ? updated : a));
+    return delay(updated);
   },
 
   async changePassword(accountId: string, newPassword: string): Promise<void> {

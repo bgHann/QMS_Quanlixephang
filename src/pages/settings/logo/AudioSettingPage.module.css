@@ -225,3 +225,20 @@
 .footer .okButton {
     min-width: 100px;
 }
+
+.editor .preview {
+    min-height: 56px;
+    border-top: none;
+}
+
+.sample.sampleActive {
+    border-color: #ff7506;
+    background: #fff3e8;
+}
+
+.sampleName {
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 20px;
+    color: #ff7506;
+}

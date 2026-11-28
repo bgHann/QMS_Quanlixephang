@@ -20,6 +20,9 @@ export const ROUTES = {
   ROLE_DETAIL: "/settings/roles/:roleId",
   LOGO: "/settings/logo",
   COUNTER_WORK: "/counters/:counterId/work",
+  ROLE_EDIT: "/settings/roles/:roleId/edit",
+  KIOSK: "/kiosk",
+  KIOSK_LOGIN: "/kiosk/login",
 } as const;
 
 type PageTitle = {
@@ -54,6 +57,11 @@ export const PAGE_TITLES: PageTitle[] = [
     path: ROUTES.ROLE_DETAIL,
     parent: "Cài đặt hệ thống / Quản lý vai trò",
     title: "Chi tiết vai trò",
+  },
+  {
+    path: ROUTES.ROLE_EDIT,
+    parent: "Cài đặt hệ thống / Quản lý vai trò",
+    title: "Cập nhật vai trò",
   },
   {
     path: ROUTES.ACCOUNTS,
@@ -137,3 +145,5 @@ export const buildServiceEditPath = (serviceId: string) =>
   `/services/${encodeURIComponent(serviceId)}/edit`;
 export const buildCounterWorkPath = (counterId: string) =>
   `/counters/${encodeURIComponent(counterId)}/work`;
+export const buildRoleEditPath = (roleId: string) =>
+  `/settings/roles/${encodeURIComponent(roleId)}/edit`;

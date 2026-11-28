@@ -10,11 +10,11 @@ import PaginationBar from '../../../components/common/PaginationBar';
 import PermissionSummary from '../../../components/roles/PermissionSummary';
 import { ACCOUNT_STATUS, ACCOUNT_STATUS_LABEL } from '../../../constants/enums';
 import type { AccountStatus } from '../../../constants/enums';
-import { ROUTES } from '../../../constants/routes';
+import { buildRoleEditPath, ROUTES } from '../../../constants/routes';
 import type { Account } from '../../../types/account';
 import type { PermissionGroup, Role } from '../../../types/role';
 import styles from './RoleDetailPage.module.css';
-
+import AccountFormModal from "../../../components/accounts/AccountFormModal";
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className={styles.infoRow}>
@@ -38,6 +38,8 @@ export default function RoleDetailPage() {
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<AccountStatus | 'ALL'>('ALL');
   const [loading, setLoading] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [roles, setRoles] = useState<Role[]>([]);
   const [selectedKeys, setSelectedKeys] = useState<Key[]>([]);
 
   // Tải thông tin vai trò + danh sách nhóm quyền
@@ -84,16 +86,15 @@ export default function RoleDetailPage() {
   useEffect(() => {
     void fetchAccounts();
   }, [fetchAccounts]);
+  useEffect(() => {
+    roleService.getList({ page: 1, pageSize: 100 }).then((res) => setRoles(res.items));
+  }, []);
 
   const handleUpdateRole = () => {
-    // TODO: mở màn cập nhật vai trò (ACC-22)
-    message.info('Mở màn cập nhật vai trò');
+    navigate(buildRoleEditPath(roleId));
   };
 
-  const handleEditAccount = (account: Account) => {
-    // TODO: mở màn sửa tài khoản
-    message.info(`Sửa tài khoản: ${account.username}`);
-  };
+  const handleEditAccount = (account: Account) => setEditingAccount(account);
 
   const handleDelete = () => {
     Modal.confirm({
@@ -229,6 +230,15 @@ export default function RoleDetailPage() {
           }}
         />
       </div>
+
+      {/* Popup sửa tài khoản */}
+      <AccountFormModal
+        open={editingAccount !== null}
+        account={editingAccount}
+        roles={roles}
+        onClose={() => setEditingAccount(null)}
+        onSuccess={fetchAccounts}
+      />
 
       {/* Nút xóa nổi bên phải */}
       <div className={styles.floatingDelete}>

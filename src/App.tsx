@@ -32,10 +32,13 @@ import ServiceDetailPage from "./pages/services/ServiceDetailPage";
 import CounterSelectPage from "./pages/counters/CounterSelectPage";
 import CounterWorkPage from "./pages/counters/CounterWorkPage";
 
+import KioskHomePage from "./pages/kiosk/home/KioskHomePage"
+import KioskLoginPage from './pages/kiosk/login/KioskLoginPage';
 // Dashboard
 import DashboardPage from "./pages/dashboard/DashboardPage";
 
 import { ROUTES } from "./constants/routes";
+
 
 function ProtectedRoutes() {
   const accessToken = localStorage.getItem("accessToken");
@@ -54,6 +57,8 @@ function App() {
         <Route path="/" element={<Navigate to={ROUTES.LOGIN} replace />} />
         <Route path={ROUTES.LOGIN} element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path={ROUTES.KIOSK_LOGIN} element={<KioskLoginPage />} />
+        <Route path={ROUTES.KIOSK} element={<KioskHomePage />} />
 
         <Route element={<ProtectedRoutes />}>
           {/* Các trang có sidebar + header chung */}
@@ -79,6 +84,9 @@ function App() {
               path={ROUTES.SERVICE_DETAIL}
               element={<ServiceDetailPage />}
             />
+            <Route path={ROUTES.KIOSK_LOGIN} element={<KioskLoginPage />} />
+            <Route path={ROUTES.KIOSK} element={<KioskHomePage />} />
+            <Route path={ROUTES.ROLE_EDIT} element={<RoleFormPage />} />
 
             {/* Quầy dịch vụ: chỉ trang chọn quầy */}
             <Route path={ROUTES.COUNTERS} element={<CounterSelectPage />} />

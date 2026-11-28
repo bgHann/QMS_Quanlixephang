@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import AuthLayout from '../../../components/AuthLayout/AuthLayout';
 import { ROUTES } from '../../../constants/routes';
+import { authService } from '../../../api/services/authService';
+import { saveSession } from '../../../utils/auth';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -18,6 +20,7 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (localStorage.getItem('accessToken')) {
@@ -25,7 +28,7 @@ const Login = () => {
     }
   }, [navigate]);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!username.trim() || !password) {
@@ -34,8 +37,17 @@ const Login = () => {
     }
 
     setError("");
-    localStorage.setItem('accessToken', `demo-token-${username.trim()}`);
-    navigate(ROUTES.DASHBOARD, { replace: true });
+    setLoading(true);
+    try {
+      const token = await authService.login(username.trim(), password);
+      saveSession(token);
+      navigate(ROUTES.DASHBOARD, { replace: true });
+    } catch {
+      // BE báo lỗi đăng nhập bằng mã 500 kèm chuỗi lỗi hệ thống, nên hiện chung một câu theo Figma
+      setError("Tên đăng nhập hoặc mật khẩu không đúng");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -116,8 +128,8 @@ const Login = () => {
           )}
 
           {/* Nút Đăng nhập */}
-          <button type="submit" className={styles.loginButton}>
-            Đăng nhập
+          <button type="submit" className={styles.loginButton} disabled={loading}>
+            {loading ? "Đang đăng nhập..." : "Đăng nhập"}
           </button>
 
           {/* Liên kết Quên mật khẩu */}

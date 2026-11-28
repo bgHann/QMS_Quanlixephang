@@ -9,7 +9,8 @@ export interface Account {
   email: string;
   status: AccountStatus;
   roleId: string;
-  roleName: string;   // thêm: cột "Vai trò" trong bảng
+  roleName: string;      // cột "Vai trò" trong bảng
+  counterIds?: string[]; // quầy được phân công (dùng khi sửa)
 }
 
 // Tìm kiếm danh sách tài khoản (roleId không bắt buộc)
@@ -22,6 +23,7 @@ export interface AccountQuery extends ListParams {
 export interface AccountListParams extends AccountQuery {
   roleId: string;
 }
+
 export interface AccountForm {
   fullName: string;
   phone: string;
@@ -30,12 +32,15 @@ export interface AccountForm {
   password: string;
   confirmPassword: string;
   roleId: string;
-  counterIds: string[];   // bắt buộc khi vai trò có quyền "Xử lý quầy"
+  counterIds: string[]; // bắt buộc khi vai trò có quyền "Xử lý quầy"
   status: AccountStatus;
 }
 
-// Dữ liệu gửi lên server (không gửi ô nhập lại mật khẩu)
+// Dữ liệu gửi lên server khi thêm (không gửi ô nhập lại mật khẩu)
 export type AccountCreateBody = Omit<AccountForm, 'confirmPassword'>;
+
+// Dữ liệu gửi lên server khi sửa (không có mật khẩu)
+export type AccountUpdateBody = Omit<AccountForm, 'password' | 'confirmPassword'>;
 
 export interface ChangePasswordForm {
   password: string;

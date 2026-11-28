@@ -68,3 +68,4 @@ export type CallState = 'PROCESSING' | 'DONE' | 'ABSENT';
 export interface CallingTicket extends QueueTicket {
     callState: CallState; // đang xử lý / hoàn thành / vắng
 }
+export type TransferPriority = 'NONE' | 'PRIORITY';

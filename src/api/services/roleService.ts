@@ -22,7 +22,7 @@ export const roleService = {
     const start = (page - 1) * pageSize;
     return delay({ items: filtered.slice(start, start + pageSize), page, pageSize, total: filtered.length });
   },
-    async getById(id: string): Promise<Role> {
+  async getById(id: string): Promise<Role> {
     if (!USE_MOCK) {
       const res = await axios.get(`/api/v1/roles/${id}`);
       return res.data.data;
@@ -58,5 +58,16 @@ export const roleService = {
     const role: Role = { ...body, roleId: String(Date.now()), userCount: 0 };
     db = [role, ...db];
     return delay(role);
+  },
+  async update(id: string, body: RoleForm): Promise<Role> {
+    if (!USE_MOCK) {
+      const res = await axios.put(`/api/v1/roles/${id}`, body);
+      return res.data.data;
+    }
+    const current = db.find((r) => r.roleId === id);
+    if (!current) throw new Error('Không tìm thấy vai trò');
+    const updated: Role = { ...current, ...body };
+    db = db.map((r) => (r.roleId === id ? updated : r));
+    return delay(updated);
   },
 };

@@ -5,9 +5,8 @@ import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import { settingService } from '../../../api/services/settingService';
 import DisplayPreview from '../../../components/logo/DisplayPreview';
-import { THEME_COLORS } from '../../../constants/enums';
+import type { DisplaySetting, ThemeColor } from '../../../types/setting';
 import { VALIDATION } from '../../../constants/validation';
-import type { DisplaySetting } from '../../../types/setting';
 import styles from './DisplaySettingPage.module.css';
 
 // Thanh công cụ của ô soạn thảo (theo Figma: đậm, nghiêng, gạch chân, gạch ngang, màu chữ, danh sách, căn lề)
@@ -27,25 +26,31 @@ const hasText = (html?: string) =>
 
 // Ô chọn màu: Form.Item tự truyền value và onChange vào
 interface ColorPaletteProps {
+    colors: ThemeColor[];
     value?: string;
     onChange?: (color: string) => void;
 }
 
-function ColorPalette({ value, onChange }: ColorPaletteProps) {
+
+function ColorPalette({ colors, value, onChange }: ColorPaletteProps) {
     return (
         <div className={styles.palette}>
-            {THEME_COLORS.map((color) => (
-                <button
-                    key={color}
-                    type="button"
-                    aria-label={`Chọn màu ${color}`}
-                    className={value === color ? `${styles.swatch} ${styles.swatchActive}` : styles.swatch}
-                    style={{ background: color }} // màu lấy từ dữ liệu nên phải để inline
-                    onClick={() => onChange?.(color)}
-                >
-                    {value === color && <CheckOutlined />}
-                </button>
-            ))}
+            {colors.map((color) => {
+                const active = value?.toLowerCase() === color.hex.toLowerCase();
+                return (
+                    <button
+                        key={color.hex}
+                        type="button"
+                        title={color.name}
+                        aria-label={`Chọn màu ${color.name}`}
+                        className={active ? `${styles.swatch} ${styles.swatchActive}` : styles.swatch}
+                        style={{ background: color.hex }} // màu lấy từ dữ liệu nên phải để inline
+                        onClick={() => onChange?.(color.hex)}
+                    >
+                        {active && <CheckOutlined />}
+                    </button>
+                );
+            })}
         </div>
     );
 }
@@ -65,10 +70,12 @@ export default function DisplaySettingPage() {
     const bannerText = Form.useWatch('bannerText', form);
     const themeColor = Form.useWatch('themeColor', form);
 
+    const [colors, setColors] = useState<ThemeColor[]>([]);
+
     useEffect(() => {
-        settingService
-            .getDisplaySetting()
-            .then((data) => {
+        Promise.all([settingService.getDisplaySetting(), settingService.getThemeColors()])
+            .then(([data, colorList]) => {
+                setColors(colorList);
                 setSaved(data);
                 form.setFieldsValue(data);
             })
@@ -109,17 +116,8 @@ export default function DisplaySettingPage() {
     const handleFinish = async (values: DisplaySetting) => {
         setSubmitting(true);
         try {
-            // Tải ảnh mới lên lần lượt, rồi mới lưu thiết lập
-            const newBackground = files.background
-                ? await settingService.uploadImage(files.background)
-                : values.backgroundUrl;
-            const newLogo = files.logo ? await settingService.uploadImage(files.logo) : values.logoUrl;
-
-            const result = await settingService.saveDisplaySetting({
-                ...values,
-                backgroundUrl: newBackground,
-                logoUrl: newLogo,
-            });
+            // Ảnh mới được gửi cùng lúc với thiết lập (BE không có API upload riêng)
+            const result = await settingService.saveDisplaySetting(values, files);
             setSaved(result);
             setFiles({});
             form.setFieldsValue(result);
@@ -136,7 +134,7 @@ export default function DisplaySettingPage() {
             form={form}
             layout="vertical"
             className={styles.page}
-            initialValues={{ themeColor: THEME_COLORS[0] }}
+
             onFinish={handleFinish}
             // Dấu * đỏ đặt SAU nhãn như Figma
             requiredMark={(label, { required }) => (
@@ -214,7 +212,7 @@ export default function DisplaySettingPage() {
                     </Form.Item>
 
                     <Form.Item label="Tone màu" name="themeColor">
-                        <ColorPalette />
+                        <ColorPalette colors={colors} />
                     </Form.Item>
                 </div>
 

@@ -31,6 +31,7 @@ export default function AccountListPage() {
     const [selectedKeys, setSelectedKeys] = useState<Key[]>([]);
 
     const [formOpen, setFormOpen] = useState(false);
+    const [editingAccount, setEditingAccount] = useState<Account | null>(null);
     const [passwordAccount, setPasswordAccount] = useState<Account | null>(null);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -80,10 +81,7 @@ export default function AccountListPage() {
 
     const handleAdd = () => setFormOpen(true);
 
-    const handleEdit = (account: Account) => {
-        // TODO: mở popup/màn sửa tài khoản (ACC-11)
-        message.info(`Sửa tài khoản: ${account.username}`);
-    };
+    const handleEdit = (account: Account) => setEditingAccount(account);
 
     const handleChangePassword = (account: Account) => setPasswordAccount(account);
 
@@ -250,9 +248,13 @@ export default function AccountListPage() {
 
             {/* Popups */}
             <AccountFormModal
-                open={formOpen}
+                open={formOpen || editingAccount !== null}
+                account={editingAccount}
                 roles={roles}
-                onClose={() => setFormOpen(false)}
+                onClose={() => {
+                    setFormOpen(false);
+                    setEditingAccount(null);
+                }}
                 onSuccess={fetchData}
             />
             <ChangePasswordModal
