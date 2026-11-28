@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Button, Form, Input, Spin, message } from "antd";
+
 import { useNavigate, useParams } from "react-router-dom";
 import { roleService } from "../../../api/services/roleService";
 import { ROUTES, buildRoleDetailPath } from "../../../constants/routes";
 import type { PermissionGroup, RoleForm } from "../../../types/role";
 import PermissionSelector from "../../../components/roles/PermissionSelector";
 import SuccessDialog from "../../../components/common/SuccessDialog";
+
 import styles from "./RoleFormPage.module.css";
 
 // Đặt dấu * đỏ SAU nhãn như Figma
@@ -63,6 +65,7 @@ export default function RoleFormPage() {
       permissions: values.permissions ?? [],
     };
     try {
+
       if (roleId) {
         await roleService.update(roleId, payload);
       } else {
@@ -76,6 +79,7 @@ export default function RoleFormPage() {
           : isEdit
             ? "Cập nhật vai trò thất bại"
             : "Thêm vai trò thất bại",
+
       );
     } finally {
       setSubmitting(false);
@@ -101,6 +105,7 @@ export default function RoleFormPage() {
           {/* Cột trái */}
           <div className={styles.leftColumn}>
             <div className={styles.sectionTitle}>1. Thông tin vai trò</div>
+
 
             <Form.Item
               label="Tên vai trò"
@@ -164,8 +169,10 @@ export default function RoleFormPage() {
           >
             Xác nhận
           </Button>
+
         </div>
       </Form>
+
 
       <SuccessDialog
         open={successOpen}
@@ -173,5 +180,6 @@ export default function RoleFormPage() {
         onClose={handleSuccessClose}
       />
     </>
+
   );
 }

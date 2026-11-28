@@ -8,13 +8,14 @@ import { roleService } from '../../../api/services/roleService';
 import { accountService } from '../../../api/services/accountService';
 import PaginationBar from '../../../components/common/PaginationBar';
 import PermissionSummary from '../../../components/roles/PermissionSummary';
+import AccountFormModal from '../../../components/accounts/AccountFormModal';
 import { ACCOUNT_STATUS, ACCOUNT_STATUS_LABEL } from '../../../constants/enums';
 import type { AccountStatus } from '../../../constants/enums';
 import { buildRoleEditPath, ROUTES } from '../../../constants/routes';
 import type { Account } from '../../../types/account';
 import type { PermissionGroup, Role } from '../../../types/role';
 import styles from './RoleDetailPage.module.css';
-import AccountFormModal from "../../../components/accounts/AccountFormModal";
+
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className={styles.infoRow}>
@@ -29,6 +30,7 @@ export default function RoleDetailPage() {
 
   const [role, setRole] = useState<Role | null>(null);
   const [groups, setGroups] = useState<PermissionGroup[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [total, setTotal] = useState(0);
@@ -38,22 +40,31 @@ export default function RoleDetailPage() {
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<AccountStatus | 'ALL'>('ALL');
   const [loading, setLoading] = useState(false);
-  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
-  const [roles, setRoles] = useState<Role[]>([]);
   const [selectedKeys, setSelectedKeys] = useState<Key[]>([]);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
 
   // Tải thông tin vai trò + danh sách nhóm quyền
   useEffect(() => {
-    Promise.all([roleService.getById(roleId), roleService.getPermissionGroups()])
+    Promise.all([
+      roleService.getById(roleId),
+      roleService.getPermissionGroups(),
+    ])
       .then(([r, g]) => {
         setRole(r);
         setGroups(g);
       })
       .catch((error) => {
-        message.error(error instanceof Error ? error.message : 'Không tải được vai trò');
+        message.error(
+          error instanceof Error ? error.message : 'Không tải được vai trò',
+        );
         navigate(ROUTES.ROLES, { replace: true });
       });
   }, [roleId, navigate]);
+
+  // Danh sách vai trò cho popup sửa tài khoản
+  useEffect(() => {
+    roleService.getList({ page: 1, pageSize: 100 }).then((res) => setRoles(res.items));
+  }, []);
 
   // Chờ 400ms sau khi ngừng gõ mới tìm
   useEffect(() => {
@@ -77,7 +88,11 @@ export default function RoleDetailPage() {
       setAccounts(res.items);
       setTotal(res.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Không thể tải danh sách tài khoản');
+      message.error(
+        error instanceof Error
+          ? error.message
+          : 'Không thể tải danh sách tài khoản',
+      );
     } finally {
       setLoading(false);
     }
@@ -86,9 +101,6 @@ export default function RoleDetailPage() {
   useEffect(() => {
     void fetchAccounts();
   }, [fetchAccounts]);
-  useEffect(() => {
-    roleService.getList({ page: 1, pageSize: 100 }).then((res) => setRoles(res.items));
-  }, []);
 
   const handleUpdateRole = () => {
     navigate(buildRoleEditPath(roleId));
@@ -110,7 +122,9 @@ export default function RoleDetailPage() {
           setSelectedKeys([]);
           await fetchAccounts();
         } catch (error) {
-          message.error(error instanceof Error ? error.message : 'Xóa thất bại');
+          message.error(
+            error instanceof Error ? error.message : 'Xóa thất bại',
+          );
         }
       },
     });
@@ -125,7 +139,13 @@ export default function RoleDetailPage() {
       title: 'Trạng thái hoạt động',
       dataIndex: 'status',
       render: (value: AccountStatus) => (
-        <span className={value === ACCOUNT_STATUS.ACTIVE ? styles.statusActive : styles.statusSuspended}>
+        <span
+          className={
+            value === ACCOUNT_STATUS.ACTIVE
+              ? styles.statusActive
+              : styles.statusSuspended
+          }
+        >
           ● {ACCOUNT_STATUS_LABEL[value]}
         </span>
       ),
@@ -167,7 +187,12 @@ export default function RoleDetailPage() {
           <PermissionSummary groups={groups} permissions={role.permissions} />
         </div>
 
-        <Button block icon={<EditOutlined />} className={styles.updateButton} onClick={handleUpdateRole}>
+        <Button
+          block
+          icon={<EditOutlined />}
+          className={styles.updateButton}
+          onClick={handleUpdateRole}
+        >
           Cập nhật
         </Button>
       </div>
@@ -199,8 +224,14 @@ export default function RoleDetailPage() {
               className={styles.statusSelect}
               options={[
                 { value: 'ALL', label: 'Tất cả' },
-                { value: ACCOUNT_STATUS.ACTIVE, label: ACCOUNT_STATUS_LABEL.ACTIVE },
-                { value: ACCOUNT_STATUS.SUSPENDED, label: ACCOUNT_STATUS_LABEL.SUSPENDED },
+                {
+                  value: ACCOUNT_STATUS.ACTIVE,
+                  label: ACCOUNT_STATUS_LABEL.ACTIVE,
+                },
+                {
+                  value: ACCOUNT_STATUS.SUSPENDED,
+                  label: ACCOUNT_STATUS_LABEL.SUSPENDED,
+                },
               ]}
             />
           </div>
@@ -215,7 +246,10 @@ export default function RoleDetailPage() {
             columns={columns}
             dataSource={accounts}
             pagination={false}
-            rowSelection={{ selectedRowKeys: selectedKeys, onChange: setSelectedKeys }}
+            rowSelection={{
+              selectedRowKeys: selectedKeys,
+              onChange: setSelectedKeys,
+            }}
           />
         </div>
 

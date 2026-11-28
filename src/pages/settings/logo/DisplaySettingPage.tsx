@@ -208,7 +208,7 @@ export default function DisplaySettingPage() {
                     </Form.Item>
 
                     <Form.Item label="Biểu ngữ tuyên truyền" name="bannerText">
-                        <Input.TextArea placeholder="Nhập mô tả" rows={3} />
+                        <Input.TextArea placeholder="Nhập mô tả" rows={2} />
                     </Form.Item>
 
                     <Form.Item label="Tone màu" name="themeColor">

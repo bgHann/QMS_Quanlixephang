@@ -13,8 +13,9 @@
 .logoWrap {
   display: flex;
   align-items: center;
+  justify-content: center;
   height: 38px;
-  padding: 0 20px;
+  padding: 0 12px;
   gap: 8px;
   margin: 17px 0;
 }
@@ -27,7 +28,7 @@
 
 /* Logo khi sidebar thu gọn */
 .logoCollapsed {
-  height: 30px;
+  height: 24px;
   width: auto;
   object-fit: contain;
 }
@@ -111,4 +112,35 @@
   overflow: auto;
   display: flex;
   flex-direction: column;
+}
+
+/* ===== SIDEBAR ICONS - LUCIDE ===== */
+
+.menu :global(.ant-menu-item-icon),
+.menu :global(.ant-menu-submenu-title .ant-menu-item-icon) {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+/* Căn giữa icon */
+
+.menu :global(.ant-menu-item),
+.menu :global(.ant-menu-submenu-title) {
+  display: flex;
+  align-items: center;
+}
+
+/* Icon khi được chọn */
+
+.menu :global(.ant-menu-item-selected .ant-menu-item-icon) {
+  color: #ff7605;
+}
+
+/* Icon khi hover */
+
+.menu :global(.ant-menu-item:hover .ant-menu-item-icon),
+.menu :global(.ant-menu-submenu-title:hover .ant-menu-item-icon) {
+  color: #ff7605;
 }
