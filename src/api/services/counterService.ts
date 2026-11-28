@@ -274,17 +274,20 @@ export const counterService = {
     },
 
     // ===== Chuyển quầy: danh sách quầy lấy thật, thao tác chuyển còn tạm (chưa nối Transfers) =====
+    // ===== Chuyển quầy: danh sách quầy lấy thật, thao tác chuyển còn tạm (chưa nối Transfers) =====
     async getTransferTargets(counterId: string): Promise<CounterSummary[]> {
         const res = await counterService.getList({ page: 1, pageSize: 100 });
         return res.items.filter((c) => c.id !== counterId);
     },
 
+    // Gửi yêu cầu chuyển các số sang quầy khác
     async transferTickets(
         counterId: string,
         tickets: QueueTicket[],
         targetCounterId: string,
         priority: TransferPriority,
     ): Promise<void> {
-        await delay(300); // TODO: nối POST /api/counters/{counterId}/transfer
+        // TODO: nối API Transfers khi BE sẵn sàng
+        await delay(300);
     },
 };

@@ -10,7 +10,8 @@ import type {
 
 // ===== Thiết lập hiển thị =====
 const DISPLAY_URL = '/alta-api/api/configs/display'; // tiền tố /alta-api: chờ BE xác nhận
-
+const USE_MOCK_DISPLAY = true;  // thiết lập hiển thị: chưa có API
+const USE_MOCK_AUDIO = false;   // thiết lập audio: đã có API
 // BE trả tên file ("bg1.png"), cần ghép thành đường dẫn ảnh.
 // TODO: hỏi BE ảnh được phục vụ ở thư mục nào (xem trong wwwroot của BE), rồi sửa IMAGE_BASE
 const IMAGE_BASE = '/';

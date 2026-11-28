@@ -9,7 +9,7 @@ import { ROUTES } from '../../constants/routes';
 import { HISTORY_RESULT_COLOR, HISTORY_RESULT_LABEL } from '../../constants/enums';
 import { CallingTicket, HandlingHistory } from '../../types/counter';
 import styles from './CallPanel.module.css';
-
+import TransferModal from './TransferModal';
 const MAX_BATCH = 6; // SRS OPR-03: tối đa 6 số một lần
 
 interface Props {
@@ -29,6 +29,7 @@ export default function CallPanel({ counterId, waiting, onChanged }: Props) {
     const [paused, setPaused] = useState(false);
     const [busy, setBusy] = useState(false);
     const [closeOpen, setCloseOpen] = useState(false);
+    const [transferOpen, setTransferOpen] = useState(false);
 
     const processing = calling.filter((c) => c.callState === 'PROCESSING');
     const hasProcessing = processing.length > 0;
@@ -69,6 +70,17 @@ export default function CallPanel({ counterId, waiting, onChanged }: Props) {
         } finally {
             setBusy(false);
         }
+    };
+    // Sau khi chuyển quầy thành công: các số đã chuyển rời khỏi danh sách đang xử lý
+    const handleTransferred = async () => {
+        const ids = checkedTickets.map((t) => t.id);
+        setCalling((list) =>
+            list.map((c) => (ids.includes(c.id) ? { ...c, callState: 'TRANSFERRED' as const } : c)),
+        );
+        setChecked([]);
+        setTransferOpen(false);
+        await reloadHistory();
+        onChanged();
     };
 
     // Hoàn thành / Bỏ qua: chỉ áp dụng cho các số được check
@@ -253,7 +265,7 @@ export default function CallPanel({ counterId, waiting, onChanged }: Props) {
                     <Button className={styles.callBtn} disabled={noneChecked} onClick={() => handleFinish('ABSENT')}>
                         Bỏ Qua
                     </Button>
-                    <Button className={styles.callBtn} disabled={noneChecked} onClick={notReady}>
+                    <Button className={styles.callBtn} disabled={noneChecked} onClick={() => setTransferOpen(true)}>
                         Chuyển quầy
                     </Button>
                 </div>
@@ -294,6 +306,13 @@ export default function CallPanel({ counterId, waiting, onChanged }: Props) {
                 content="Bạn có chắc chắn muốn đóng quầy?"
                 onOk={() => navigate(ROUTES.COUNTERS)}
                 onCancel={() => setCloseOpen(false)}
+            />
+            <TransferModal
+                open={transferOpen}
+                counterId={counterId}
+                tickets={checkedTickets}
+                onClose={() => setTransferOpen(false)}
+                onSuccess={handleTransferred}
             />
         </div>
     );
