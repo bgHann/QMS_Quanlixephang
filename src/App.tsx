@@ -40,6 +40,13 @@ import DashboardPage from "./pages/dashboard/DashboardPage";
 // Module Đánh giá
 import ReviewListPage from "./pages/reviews/ReviewListPage";
 
+// Màn hình hiển thị
+import MaintenanceScreenPage from "./pages/screens/maintenance/MaintenanceScreenPage";
+import CounterClosedScreenPage from "./pages/screens/counter-closed/CounterClosedScreenPage";
+import CounterPausedScreenPage from "./pages/screens/counter-paused/CounterPausedScreenPage";
+import MultiNumberScreenPage from "./pages/screens/multi-number/MultiNumberScreenPage";
+import SingleNumberScreenPage from "./pages/screens/single-number/SingleNumberScreenPage";
+
 import { ROUTES } from "./constants/routes";
 
 function ProtectedRoutes() {
@@ -66,6 +73,80 @@ function App() {
         <Route
           path="/forgot-password"
           element={<ForgotPassword />}
+        />
+
+        {/* Màn hình hiển thị độc lập (không cần MainLayout) */}
+        <Route
+          path={ROUTES.MAINTENANCE_SCREEN}
+          element={<MaintenanceScreenPage />}
+        />
+        <Route
+          path={ROUTES.MAINTENANCE_LANDSCAPE}
+          element={<MaintenanceScreenPage variant="landscape" />}
+        />
+        <Route
+          path={ROUTES.MAINTENANCE_PORTRAIT}
+          element={<MaintenanceScreenPage variant="portrait" />}
+        />
+        <Route
+          path={ROUTES.COUNTER_CLOSED_SCREEN}
+          element={<CounterClosedScreenPage />}
+        />
+        <Route
+          path={ROUTES.COUNTER_CLOSED_LANDSCAPE}
+          element={<CounterClosedScreenPage variant="landscape" />}
+        />
+        <Route
+          path={ROUTES.COUNTER_CLOSED_PORTRAIT}
+          element={<CounterClosedScreenPage variant="portrait" />}
+        />
+        <Route
+          path={ROUTES.COUNTER_CLOSED_SINGLE}
+          element={<CounterClosedScreenPage variant="single" />}
+        />
+        <Route
+          path={ROUTES.COUNTER_PAUSED_SCREEN}
+          element={<CounterPausedScreenPage />}
+        />
+        <Route
+          path={ROUTES.COUNTER_PAUSED_LANDSCAPE}
+          element={<CounterPausedScreenPage variant="landscape" />}
+        />
+        <Route
+          path={ROUTES.COUNTER_PAUSED_PORTRAIT}
+          element={<CounterPausedScreenPage variant="portrait" />}
+        />
+        <Route
+          path={ROUTES.COUNTER_PAUSED_SINGLE}
+          element={<CounterPausedScreenPage variant="single" />}
+        />
+        <Route
+          path={ROUTES.MULTI_NUMBER_SCREEN}
+          element={<MultiNumberScreenPage />}
+        />
+        <Route
+          path={ROUTES.MULTI_NUMBER_LANDSCAPE}
+          element={<MultiNumberScreenPage variant="landscape" />}
+        />
+        <Route
+          path={ROUTES.MULTI_NUMBER_PORTRAIT}
+          element={<MultiNumberScreenPage variant="portrait" />}
+        />
+        <Route
+          path={ROUTES.SINGLE_NUMBER_SCREEN}
+          element={<SingleNumberScreenPage />}
+        />
+        <Route
+          path={ROUTES.SINGLE_NUMBER_LANDSCAPE}
+          element={<SingleNumberScreenPage variant="landscape" />}
+        />
+        <Route
+          path={ROUTES.SINGLE_NUMBER_PORTRAIT}
+          element={<SingleNumberScreenPage variant="portrait" />}
+        />
+        <Route
+          path={ROUTES.SINGLE_NUMBER_COMPACT}
+          element={<SingleNumberScreenPage variant="single" />}
         />
 
         <Route element={<ProtectedRoutes />}>

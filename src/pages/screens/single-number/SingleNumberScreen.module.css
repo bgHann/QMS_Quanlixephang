@@ -1,0 +1,58 @@
+.body {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.label {
+  color: #5e6675;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.number {
+  color: #ff7605;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ===== Landscape (800 x 500) ===== */
+.landscapeBody .label {
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+
+.landscapeBody .number {
+  font-size: 112px;
+  line-height: 1.05;
+}
+
+/* ===== Portrait (500 x 800) ===== */
+.portraitBody .label {
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.portraitBody .number {
+  font-size: 74px;
+  line-height: 1.08;
+}
+
+/* ===== Compact 1 SỐ (800 x 500 không header/footer) ===== */
+.compactBody .label {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+
+.compactBody .number {
+  font-size: 120px;
+  line-height: 1.05;
+}

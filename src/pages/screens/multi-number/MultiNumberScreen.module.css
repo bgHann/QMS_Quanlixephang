@@ -1,0 +1,90 @@
+.body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.label {
+  color: #5e6675;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.numbersList {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.numberItem {
+  color: #ff7605;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.divider {
+  display: block;
+  background: #d8dde6;
+  flex-shrink: 0;
+}
+
+/* ===== Landscape (800 x 500): dải số nằm ngang có phân cách dọc ===== */
+.landscapeBody {
+  width: calc(100% + 40px);
+  margin: 0 -20px;
+}
+
+.landscapeBody .label {
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+
+.landscapeBody .numbersList {
+  width: 100%;
+  flex-direction: row;
+  gap: 24px;
+}
+
+.landscapeBody .numberItem {
+  font-size: 106px;
+  line-height: 1;
+}
+
+.landscapeBody .divider {
+  width: 2px;
+  height: 92px;
+}
+
+/* ===== Portrait (500 x 800): 3 số xếp dọc có phân cách ngang ===== */
+.portraitBody {
+  width: 100%;
+}
+
+.portraitBody .label {
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.portraitBody .numbersList {
+  width: 100%;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.portraitBody .numberItem {
+  font-size: 74px;
+  line-height: 1.08;
+}
+
+.portraitBody .divider {
+  width: 90%;
+  height: 1.5px;
+}

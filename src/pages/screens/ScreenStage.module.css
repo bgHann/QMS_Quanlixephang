@@ -1,0 +1,18 @@
+.stage {
+  min-height: 100dvh;
+  width: 100%;
+  padding: 32px;
+  box-sizing: border-box;
+  background: #2b2b2b;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  overflow: auto;
+}
+
+.frame {
+  flex-shrink: 0;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}

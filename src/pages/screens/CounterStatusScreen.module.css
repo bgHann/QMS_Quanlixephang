@@ -1,0 +1,244 @@
+.screen {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(255, 255, 255, 0.85) 0%, transparent 50%),
+    radial-gradient(ellipse at 88% 85%, rgba(255, 255, 255, 0.7) 0%, transparent 45%),
+    radial-gradient(ellipse at 50% 92%, rgba(167, 178, 192, 0.55) 0%, transparent 55%),
+    linear-gradient(135deg, #e7ecf1 0%, #cdd5df 42%, #e9edf2 68%, #c7d0db 100%);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", sans-serif;
+}
+
+/* ===== Top unit header ===== */
+.headerBar {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 6px;
+  padding: 6px 16px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+}
+
+.brandGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.unitLogo {
+  display: block;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.unitInfo {
+  text-align: left;
+  line-height: 1.25;
+}
+
+.unitParent {
+  font-size: 9px;
+  font-weight: 700;
+  color: #374151;
+  letter-spacing: 0.01em;
+}
+
+.unitName {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #1f2937;
+}
+
+/* ===== Main counter card ===== */
+.mainCard {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin-top: 8px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+.counterBanner {
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+
+.bannerMuted {
+  background: #cdd2da;
+  color: #5e6675;
+}
+
+.bannerOrange {
+  background: linear-gradient(180deg, #ff7605 0%, #de4b00 100%);
+  color: #ffffff;
+}
+
+.statusBody {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: #ffffff;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.watermark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0.08;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.statusText {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  color: #5e6675;
+  font-weight: 700;
+  text-transform: uppercase;
+  word-break: break-word;
+}
+
+/* ===== Footer ===== */
+.footer {
+  flex-shrink: 0;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.bannerText {
+  font-size: 11px;
+  font-weight: 700;
+  color: #374151;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.poweredBadge {
+  background: #ffffff;
+  border-radius: 999px;
+  padding: 2px 16px;
+  color: #ff8c2e;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 10.5px;
+  line-height: 1.4;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+
+/* ===== Màn ngang cố định 800 x 500 ===== */
+.landscape {
+  width: 800px;
+  height: 500px;
+  padding: 10px 14px;
+}
+
+.landscape .counterBanner {
+  padding: 10px 16px;
+  font-size: 30px;
+}
+
+.landscape .watermark {
+  width: 470px;
+  height: 470px;
+}
+
+.landscape .statusText {
+  font-size: 74px;
+  line-height: 1.1;
+  max-width: 390px;
+}
+
+/* ===== Màn dọc cố định 500 x 800 ===== */
+.portrait {
+  width: 500px;
+  height: 800px;
+  padding: 10px 14px;
+}
+
+.portrait .counterBanner {
+  padding: 12px 16px;
+  font-size: 28px;
+}
+
+.portrait .watermark {
+  width: 460px;
+  height: 460px;
+}
+
+.portrait .statusText {
+  font-size: 56px;
+  line-height: 1.15;
+  max-width: 340px;
+}
+
+/* ===== Màn 1 số cố định 800 x 500 ===== */
+.single {
+  width: 800px;
+  height: 500px;
+  padding: 12px;
+}
+
+.single .mainCard {
+  margin-top: 0;
+  border-radius: 6px;
+}
+
+.single .watermark {
+  width: 470px;
+  height: 470px;
+}
+
+.single .statusText {
+  font-size: 92px;
+  line-height: 1.14;
+  max-width: 520px;
+}
+
+/* ===== Single-line status tuning (e.g. TẠM ĐÓNG) ===== */
+.singleLine .statusText {
+  max-width: none;
+  white-space: nowrap;
+}
+
+.singleLine.landscape .statusText {
+  font-size: 86px;
+}
+
+.singleLine.portrait .statusText {
+  font-size: 58px;
+}
+
+.singleLine.single .statusText {
+  font-size: 96px;
+}
