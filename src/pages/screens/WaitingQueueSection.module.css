@@ -1,0 +1,104 @@
+.waitingSection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.waitingBadge {
+  border: 1.5px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #4b5563;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.waitingGrid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.waitingRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.waitingItem {
+  color: #9ca3af;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.waitingNext {
+  color: #4b5563;
+  font-weight: 700;
+}
+
+.waitingDivider {
+  display: block;
+  background: #d8dde6;
+  flex-shrink: 0;
+}
+
+/* ===== 1920 x 1080 ===== */
+.size1920x1080 {
+  margin-top: 40px;
+}
+
+.size1920x1080 .waitingBadge {
+  padding: 6px 28px;
+  font-size: 20px;
+  margin-bottom: 18px;
+}
+
+.size1920x1080 .waitingGrid {
+  gap: 12px;
+}
+
+.size1920x1080 .waitingRow {
+  gap: 36px;
+}
+
+.size1920x1080 .waitingItem {
+  font-size: 36px;
+  line-height: 1.2;
+  min-width: 150px;
+}
+
+.size1920x1080 .waitingDivider {
+  width: 2px;
+  height: 34px;
+}
+
+/* ===== 1080 x 1920 ===== */
+.size1080x1920 {
+  margin-top: 44px;
+}
+
+.size1080x1920 .waitingBadge {
+  padding: 7px 30px;
+  font-size: 22px;
+  margin-bottom: 20px;
+}
+
+.size1080x1920 .waitingGrid {
+  gap: 14px;
+}
+
+.size1080x1920 .waitingRow {
+  gap: 36px;
+}
+
+.size1080x1920 .waitingItem {
+  font-size: 38px;
+  line-height: 1.22;
+  min-width: 155px;
+}
+
+.size1080x1920 .waitingDivider {
+  width: 2px;
+  height: 36px;
+}

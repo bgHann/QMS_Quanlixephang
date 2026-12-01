@@ -46,6 +46,8 @@ import CounterClosedScreenPage from "./pages/screens/counter-closed/CounterClose
 import CounterPausedScreenPage from "./pages/screens/counter-paused/CounterPausedScreenPage";
 import MultiNumberScreenPage from "./pages/screens/multi-number/MultiNumberScreenPage";
 import SingleNumberScreenPage from "./pages/screens/single-number/SingleNumberScreenPage";
+import MainDisplayScreenPage from "./pages/screens/main-display/MainDisplayScreenPage";
+import RoomDisplayScreenPage from "./pages/screens/room-display/RoomDisplayScreenPage";
 
 import { ROUTES } from "./constants/routes";
 
@@ -81,72 +83,156 @@ function App() {
           element={<MaintenanceScreenPage />}
         />
         <Route
-          path={ROUTES.MAINTENANCE_LANDSCAPE}
-          element={<MaintenanceScreenPage variant="landscape" />}
+          path={ROUTES.MAINTENANCE_800X500}
+          element={<MaintenanceScreenPage variant="800x500" />}
         />
         <Route
-          path={ROUTES.MAINTENANCE_PORTRAIT}
-          element={<MaintenanceScreenPage variant="portrait" />}
+          path={ROUTES.MAINTENANCE_500X800}
+          element={<MaintenanceScreenPage variant="500x800" />}
+        />
+        <Route
+          path={ROUTES.MAINTENANCE_HD_SCREEN}
+          element={<MaintenanceScreenPage group="hd" />}
+        />
+        <Route
+          path={ROUTES.MAINTENANCE_1920X1080}
+          element={<MaintenanceScreenPage variant="1920x1080" />}
+        />
+        <Route
+          path={ROUTES.MAINTENANCE_1080X1920}
+          element={<MaintenanceScreenPage variant="1080x1920" />}
         />
         <Route
           path={ROUTES.COUNTER_CLOSED_SCREEN}
           element={<CounterClosedScreenPage />}
         />
         <Route
-          path={ROUTES.COUNTER_CLOSED_LANDSCAPE}
-          element={<CounterClosedScreenPage variant="landscape" />}
+          path={ROUTES.COUNTER_CLOSED_800X500}
+          element={<CounterClosedScreenPage variant="800x500" />}
         />
         <Route
-          path={ROUTES.COUNTER_CLOSED_PORTRAIT}
-          element={<CounterClosedScreenPage variant="portrait" />}
+          path={ROUTES.COUNTER_CLOSED_500X800}
+          element={<CounterClosedScreenPage variant="500x800" />}
         />
         <Route
           path={ROUTES.COUNTER_CLOSED_SINGLE}
           element={<CounterClosedScreenPage variant="single" />}
         />
         <Route
+          path={ROUTES.COUNTER_CLOSED_HD_SCREEN}
+          element={<CounterClosedScreenPage group="hd" />}
+        />
+        <Route
+          path={ROUTES.COUNTER_CLOSED_1920X1080}
+          element={<CounterClosedScreenPage variant="1920x1080" />}
+        />
+        <Route
+          path={ROUTES.COUNTER_CLOSED_1080X1920}
+          element={<CounterClosedScreenPage variant="1080x1920" />}
+        />
+        <Route
           path={ROUTES.COUNTER_PAUSED_SCREEN}
           element={<CounterPausedScreenPage />}
         />
         <Route
-          path={ROUTES.COUNTER_PAUSED_LANDSCAPE}
-          element={<CounterPausedScreenPage variant="landscape" />}
+          path={ROUTES.COUNTER_PAUSED_800X500}
+          element={<CounterPausedScreenPage variant="800x500" />}
         />
         <Route
-          path={ROUTES.COUNTER_PAUSED_PORTRAIT}
-          element={<CounterPausedScreenPage variant="portrait" />}
+          path={ROUTES.COUNTER_PAUSED_500X800}
+          element={<CounterPausedScreenPage variant="500x800" />}
         />
         <Route
           path={ROUTES.COUNTER_PAUSED_SINGLE}
           element={<CounterPausedScreenPage variant="single" />}
         />
         <Route
+          path={ROUTES.COUNTER_PAUSED_HD_SCREEN}
+          element={<CounterPausedScreenPage group="hd" />}
+        />
+        <Route
+          path={ROUTES.COUNTER_PAUSED_1920X1080}
+          element={<CounterPausedScreenPage variant="1920x1080" />}
+        />
+        <Route
+          path={ROUTES.COUNTER_PAUSED_1080X1920}
+          element={<CounterPausedScreenPage variant="1080x1920" />}
+        />
+        <Route
           path={ROUTES.MULTI_NUMBER_SCREEN}
           element={<MultiNumberScreenPage />}
         />
         <Route
-          path={ROUTES.MULTI_NUMBER_LANDSCAPE}
-          element={<MultiNumberScreenPage variant="landscape" />}
+          path={ROUTES.MULTI_NUMBER_800X500}
+          element={<MultiNumberScreenPage variant="800x500" />}
         />
         <Route
-          path={ROUTES.MULTI_NUMBER_PORTRAIT}
-          element={<MultiNumberScreenPage variant="portrait" />}
+          path={ROUTES.MULTI_NUMBER_500X800}
+          element={<MultiNumberScreenPage variant="500x800" />}
+        />
+        <Route
+          path={ROUTES.MULTI_NUMBER_HD_SCREEN}
+          element={<MultiNumberScreenPage group="hd" />}
+        />
+        <Route
+          path={ROUTES.MULTI_NUMBER_1920X1080}
+          element={<MultiNumberScreenPage variant="1920x1080" />}
+        />
+        <Route
+          path={ROUTES.MULTI_NUMBER_1080X1920}
+          element={<MultiNumberScreenPage variant="1080x1920" />}
         />
         <Route
           path={ROUTES.SINGLE_NUMBER_SCREEN}
           element={<SingleNumberScreenPage />}
         />
         <Route
-          path={ROUTES.SINGLE_NUMBER_LANDSCAPE}
-          element={<SingleNumberScreenPage variant="landscape" />}
+          path={ROUTES.SINGLE_NUMBER_800X500}
+          element={<SingleNumberScreenPage variant="800x500" />}
         />
         <Route
-          path={ROUTES.SINGLE_NUMBER_PORTRAIT}
-          element={<SingleNumberScreenPage variant="portrait" />}
+          path={ROUTES.SINGLE_NUMBER_500X800}
+          element={<SingleNumberScreenPage variant="500x800" />}
         />
         <Route
           path={ROUTES.SINGLE_NUMBER_COMPACT}
           element={<SingleNumberScreenPage variant="single" />}
+        />
+        <Route
+          path={ROUTES.SINGLE_NUMBER_HD_SCREEN}
+          element={<SingleNumberScreenPage group="hd" />}
+        />
+        <Route
+          path={ROUTES.SINGLE_NUMBER_1920X1080}
+          element={<SingleNumberScreenPage variant="1920x1080" />}
+        />
+        <Route
+          path={ROUTES.SINGLE_NUMBER_1080X1920}
+          element={<SingleNumberScreenPage variant="1080x1920" />}
+        />
+        <Route
+          path={ROUTES.MAIN_DISPLAY_SCREEN}
+          element={<MainDisplayScreenPage />}
+        />
+        <Route
+          path={ROUTES.MAIN_DISPLAY_1920X1080}
+          element={<MainDisplayScreenPage variant="1920x1080" />}
+        />
+        <Route
+          path={ROUTES.MAIN_DISPLAY_1080X1920}
+          element={<MainDisplayScreenPage variant="1080x1920" />}
+        />
+        <Route
+          path={ROUTES.ROOM_DISPLAY_SCREEN}
+          element={<RoomDisplayScreenPage />}
+        />
+        <Route
+          path={ROUTES.ROOM_DISPLAY_1920X1080}
+          element={<RoomDisplayScreenPage variant="1920x1080" />}
+        />
+        <Route
+          path={ROUTES.ROOM_DISPLAY_1080X1920}
+          element={<RoomDisplayScreenPage variant="1080x1920" />}
         />
 
         <Route element={<ProtectedRoutes />}>

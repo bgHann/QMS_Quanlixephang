@@ -36,55 +36,126 @@
   flex-shrink: 0;
 }
 
-/* ===== Landscape (800 x 500): dải số nằm ngang có phân cách dọc ===== */
-.landscapeBody {
+/* ===== 800 x 500: dải số nằm ngang có phân cách dọc ===== */
+.body800x500 {
   width: calc(100% + 40px);
   margin: 0 -20px;
 }
 
-.landscapeBody .label {
+.body800x500 .label {
   font-size: 16px;
   margin-bottom: 10px;
 }
 
-.landscapeBody .numbersList {
+.body800x500 .numbersList {
   width: 100%;
   flex-direction: row;
   gap: 24px;
 }
 
-.landscapeBody .numberItem {
+.body800x500 .numberItem {
   font-size: 106px;
   line-height: 1;
 }
 
-.landscapeBody .divider {
+.body800x500 .divider {
   width: 2px;
   height: 92px;
 }
 
-/* ===== Portrait (500 x 800): 3 số xếp dọc có phân cách ngang ===== */
-.portraitBody {
+/* ===== 500 x 800: 3 số xếp dọc có phân cách ngang ===== */
+.body500x800 {
   width: 100%;
 }
 
-.portraitBody .label {
+.body500x800 .label {
   font-size: 16px;
   margin-bottom: 8px;
 }
 
-.portraitBody .numbersList {
+.body500x800 .numbersList {
   width: 100%;
   flex-direction: column;
   gap: 14px;
 }
 
-.portraitBody .numberItem {
+.body500x800 .numberItem {
   font-size: 74px;
   line-height: 1.08;
 }
 
-.portraitBody .divider {
+.body500x800 .divider {
   width: 90%;
   height: 1.5px;
+}
+
+/* ===== Shared HD active grid (1920x1080 & 1080x1920) ===== */
+.hdActiveGrid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hdRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ===== 1920 x 1080: 3 cột x 3 hàng + Hàng chờ 3 x 2 ===== */
+.body1920x1080 {
+  width: 100%;
+}
+
+.body1920x1080 .label {
+  font-size: 24px;
+  margin-bottom: 18px;
+}
+
+.body1920x1080 .hdActiveGrid {
+  gap: 18px;
+}
+
+.body1920x1080 .hdRow {
+  gap: 28px;
+}
+
+.body1920x1080 .numberItem {
+  font-size: 80px;
+  line-height: 1.06;
+  min-width: 286px;
+}
+
+.body1920x1080 .divider {
+  width: 2px;
+  height: 76px;
+}
+
+/* ===== 1080 x 1920: 2 cột x 5 hàng + Hàng chờ 3 x 2 ===== */
+.body1080x1920 {
+  width: 100%;
+}
+
+.body1080x1920 .label {
+  font-size: 26px;
+  margin-bottom: 20px;
+}
+
+.body1080x1920 .hdActiveGrid {
+  gap: 20px;
+}
+
+.body1080x1920 .hdRow {
+  gap: 32px;
+}
+
+.body1080x1920 .numberItem {
+  font-size: 86px;
+  line-height: 1.08;
+  min-width: 310px;
+}
+
+.body1080x1920 .divider {
+  width: 2px;
+  height: 82px;
 }

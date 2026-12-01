@@ -2,10 +2,14 @@ import qmsLogo from "../../../assets/images/Group.png";
 import maintenanceBg from "../../../assets/images/maintenance-bg.jpg";
 import styles from "./MaintenanceScreen.module.css";
 
-export type MaintenanceScreenVariant = "landscape" | "portrait";
+export type MaintenanceScreenVariant =
+  | "800x500"
+  | "500x800"
+  | "1920x1080"
+  | "1080x1920";
 
 export interface MaintenanceScreenProps {
-  /** Exact fixed screen variant: "landscape" (800x500) or "portrait" (500x800). */
+  /** Exact fixed screen dimension: "800x500", "500x800", "1920x1080", or "1080x1920". */
   variant?: MaintenanceScreenVariant;
   title?: string;
   description?: string[];
@@ -20,6 +24,13 @@ const DEFAULT_DESCRIPTION = [
   "Vui lòng quay lại sau, xin cảm ơn sự thông cảm.",
 ];
 const DEFAULT_FOOTER = "Powered by Alta Software";
+
+const VARIANT_CLASSES: Record<MaintenanceScreenVariant, string> = {
+  "800x500": styles.size800x500,
+  "500x800": styles.size500x800,
+  "1920x1080": styles.size1920x1080,
+  "1080x1920": styles.size1080x1920,
+};
 
 function WrenchIcon() {
   return (
@@ -39,21 +50,18 @@ function WrenchIcon() {
 }
 
 export default function MaintenanceScreen({
-  variant = "landscape",
+  variant = "800x500",
   title = DEFAULT_TITLE,
   description = DEFAULT_DESCRIPTION,
   footerText = DEFAULT_FOOTER,
   logoUrl = qmsLogo,
   backgroundUrl = maintenanceBg,
 }: MaintenanceScreenProps) {
-  const variantClass =
-    variant === "portrait" ? styles.portrait : styles.landscape;
-
   return (
     <section
-      className={`${styles.screen} ${variantClass}`}
+      className={`${styles.screen} ${VARIANT_CLASSES[variant]}`}
       data-variant={variant}
-      aria-label={`${title} (${variant === "portrait" ? "500x800" : "800x500"})`}
+      aria-label={`${title} (${variant})`}
     >
       <div
         className={styles.backdropBlur}

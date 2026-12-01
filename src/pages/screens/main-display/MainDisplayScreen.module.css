@@ -1,0 +1,119 @@
+.grid {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+}
+
+.horizontalGrid {
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.verticalGrid {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.row {
+  flex: 1;
+  min-height: 0;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 14px;
+  background: #ffffff;
+  padding: 14px 26px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.rowInfo {
+  min-width: 0;
+  flex: 1;
+}
+
+.counterName {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  margin-bottom: 4px;
+}
+
+.serviceName {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-transform: uppercase;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.activeRow .counterName,
+.activeRow .serviceName,
+.activeRow .activeNumber {
+  color: var(--accent-color, #ff7605);
+}
+
+.activeNumber {
+  font-size: 56px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.waitingRow .counterName,
+.waitingRow .serviceName,
+.waitingRow .waitingNumber {
+  color: #6b7280;
+}
+
+.waitingRight {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.waitingNumber {
+  font-size: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+
+.waitingBadge {
+  margin-top: 6px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  padding: 2px 20px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #6b7280;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.verticalGrid .row {
+  padding: 12px 24px;
+}
+
+.verticalGrid .activeNumber {
+  font-size: 52px;
+}
+
+.verticalGrid .waitingNumber {
+  font-size: 38px;
+}

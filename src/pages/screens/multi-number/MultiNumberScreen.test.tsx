@@ -3,11 +3,14 @@ import { MemoryRouter } from "react-router-dom";
 import MultiNumberScreen from "./MultiNumberScreen";
 import MultiNumberScreenPage from "./MultiNumberScreenPage";
 
+const HD_COUNTER_NAME =
+  "Quầy Dịch Vụ Khách Hàng – Hỗ Trợ Thông Tin, Thanh Toán, Bảo Trì Thiết Bị và Giải Đáp Thắc Mắc Ngay";
+
 describe("MultiNumberScreen", () => {
-  test("renders fixed 800x500 landscape and 500x800 portrait variants with three numbers", () => {
+  test("renders fixed 800x500, 500x800, 1920x1080, and 1080x1920 variants", () => {
     const { rerender } = render(
       <MultiNumberScreen
-        variant="landscape"
+        variant="800x500"
         numbers={["00010001", "00010002", "00010003"]}
       />,
     );
@@ -24,17 +27,42 @@ describe("MultiNumberScreen", () => {
     expect(screen.getByText("Câu biểu ngữ ở đây")).toBeInTheDocument();
     expect(screen.getByText("Powered by Alta Software")).toBeInTheDocument();
 
-    const landscapeEl = screen.getByLabelText("QUẦY 1 - NHIỀU SỐ (800x500)");
-    expect(landscapeEl.className).toContain("landscape");
-    expect(landscapeEl.getAttribute("data-tone")).toBe("orange");
+    const screen800x500 = screen.getByLabelText("QUẦY 1 - NHIỀU SỐ (800x500)");
+    expect(screen800x500.className).toContain("size800x500");
+    expect(screen800x500.getAttribute("data-tone")).toBe("orange");
 
-    rerender(<MultiNumberScreen variant="portrait" />);
+    rerender(<MultiNumberScreen variant="500x800" />);
     expect(
       screen.getByLabelText("QUẦY 1 - NHIỀU SỐ (500x800)").className,
-    ).toContain("portrait");
+    ).toContain("size500x800");
+
+    rerender(
+      <MultiNumberScreen
+        variant="1920x1080"
+        numbers={["201001", "201002", "201003", "201004", "201005", "201006", "201007", "201008", "201009"]}
+        waitingNumbers={["201010", "201011", "201012", "201013", "201014", "201015"]}
+      />,
+    );
+    expect(
+      screen.getByLabelText(`${HD_COUNTER_NAME} - NHIỀU SỐ (1920x1080)`)
+        .className,
+    ).toContain("size1920x1080");
+    expect(screen.getByText("QUẦY")).toBeInTheDocument();
+    expect(screen.getByText(HD_COUNTER_NAME)).toBeInTheDocument();
+    expect(screen.getByText("201009")).toBeInTheDocument();
+    expect(screen.getByText("Hàng chờ")).toBeInTheDocument();
+    expect(screen.getByText("201010").className).toContain("waitingNext");
+    expect(screen.getByText("201015")).toBeInTheDocument();
+
+    rerender(<MultiNumberScreen variant="1080x1920" />);
+    expect(
+      screen.getByLabelText(`${HD_COUNTER_NAME} - NHIỀU SỐ (1080x1920)`)
+        .className,
+    ).toContain("size1080x1920");
+    expect(screen.getByText("Hàng chờ")).toBeInTheDocument();
   });
 
-  test("MultiNumberScreenPage renders both screens by default and filters by query param", () => {
+  test("MultiNumberScreenPage renders standard pair, HD pair, and filters by query param", () => {
     const { unmount } = render(
       <MemoryRouter initialEntries={["/screens/multi-number"]}>
         <MultiNumberScreenPage />
@@ -50,8 +78,23 @@ describe("MultiNumberScreen", () => {
 
     unmount();
 
+    const { unmount: unmountHd } = render(
+      <MemoryRouter initialEntries={["/screens/multi-number/hd"]}>
+        <MultiNumberScreenPage group="hd" />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByLabelText(`${HD_COUNTER_NAME} - NHIỀU SỐ (1080x1920)`),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(`${HD_COUNTER_NAME} - NHIỀU SỐ (1920x1080)`),
+    ).toBeInTheDocument();
+
+    unmountHd();
+
     render(
-      <MemoryRouter initialEntries={["/screens/multi-number?layout=portrait"]}>
+      <MemoryRouter initialEntries={["/screens/multi-number?layout=500x800"]}>
         <MultiNumberScreenPage />
       </MemoryRouter>,
     );

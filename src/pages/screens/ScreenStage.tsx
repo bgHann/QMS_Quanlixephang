@@ -2,21 +2,23 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import styles from "./ScreenStage.module.css";
 
-export type ScreenVariant = "landscape" | "portrait";
-export type ExtendedScreenVariant = ScreenVariant | "single";
+export type ScreenSizeVariant = "800x500" | "500x800";
 
-interface ScreenStageProps<T extends string = ScreenVariant> {
+interface ScreenStageProps<T extends string = ScreenSizeVariant> {
   variant?: T;
   variants?: readonly T[];
+  /** Remove outer stage padding when displaying an exact full-resolution screen (e.g. 1920x1080). */
+  flush?: boolean;
   renderScreen: (variant: T) => ReactNode;
 }
 
-const DEFAULT_VARIANTS = ["portrait", "landscape"] as const;
+const DEFAULT_VARIANTS = ["500x800", "800x500"] as const;
 
-/** Shared dark canvas stage to preview fixed-size display screens (500x800 & 800x500). */
-export default function ScreenStage<T extends string = ScreenVariant>({
+/** Shared dark canvas stage to preview fixed-size display screens. */
+export default function ScreenStage<T extends string = ScreenSizeVariant>({
   variant,
   variants = DEFAULT_VARIANTS as unknown as readonly T[],
+  flush = false,
   renderScreen,
 }: ScreenStageProps<T>) {
   const [searchParams] = useSearchParams();
@@ -30,7 +32,7 @@ export default function ScreenStage<T extends string = ScreenVariant>({
   const visibleVariants = activeVariant ? [activeVariant] : variants;
 
   return (
-    <main className={styles.stage}>
+    <main className={`${styles.stage} ${flush ? styles.flush : ""}`}>
       {visibleVariants.map((item) => (
         <div key={item} className={styles.frame}>
           {renderScreen(item)}

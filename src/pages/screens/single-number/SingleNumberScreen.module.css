@@ -24,35 +24,57 @@
   white-space: nowrap;
 }
 
-/* ===== Landscape (800 x 500) ===== */
-.landscapeBody .label {
+/* ===== 800 x 500 ===== */
+.body800x500 .label {
   font-size: 16px;
   margin-bottom: 10px;
 }
 
-.landscapeBody .number {
+.body800x500 .number {
   font-size: 112px;
   line-height: 1.05;
 }
 
-/* ===== Portrait (500 x 800) ===== */
-.portraitBody .label {
+/* ===== 500 x 800 ===== */
+.body500x800 .label {
   font-size: 16px;
   margin-bottom: 8px;
 }
 
-.portraitBody .number {
+.body500x800 .number {
   font-size: 74px;
   line-height: 1.08;
 }
 
 /* ===== Compact 1 SỐ (800 x 500 không header/footer) ===== */
-.compactBody .label {
+.bodyCompact .label {
   font-size: 18px;
   margin-bottom: 12px;
 }
 
-.compactBody .number {
+.bodyCompact .number {
   font-size: 120px;
   line-height: 1.05;
+}
+
+/* ===== 1920 x 1080 (1 SỐ + Hàng chờ) ===== */
+.body1920x1080 .label {
+  font-size: 26px;
+  margin-bottom: 14px;
+}
+
+.body1920x1080 .number {
+  font-size: 164px;
+  line-height: 1.02;
+}
+
+/* ===== 1080 x 1920 (1 SỐ + Hàng chờ) ===== */
+.body1080x1920 .label {
+  font-size: 28px;
+  margin-bottom: 16px;
+}
+
+.body1080x1920 .number {
+  font-size: 168px;
+  line-height: 1.04;
 }

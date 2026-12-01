@@ -1,0 +1,152 @@
+.grid {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+}
+
+.horizontalGrid {
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.verticalGrid {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.row {
+  flex: 1;
+  min-height: 0;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 14px;
+  background: #ffffff;
+  padding: 14px 26px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  overflow: hidden;
+}
+
+.roomName {
+  font-size: 38px;
+  font-weight: 700;
+  color: #4b5563;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.activeNumbers {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  overflow: hidden;
+}
+
+.divider {
+  display: block;
+  width: 2px;
+  height: 58px;
+  background: #d8dde6;
+  flex-shrink: 0;
+}
+
+.accentNumber {
+  color: var(--accent-color, #f04438);
+  font-size: 64px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.waitingRow {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.waitingRow .roomName {
+  font-size: 36px;
+}
+
+.waitingRow .accentNumber {
+  font-size: 56px;
+}
+
+.waitingCenter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.queueRight {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-left: 16px;
+  border-left: 1.5px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
+.queueNumbers {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.queueNext {
+  font-size: 20px;
+  font-weight: 700;
+  color: #4b5563;
+  font-variant-numeric: tabular-nums;
+}
+
+.queueMuted {
+  font-size: 20px;
+  font-weight: 600;
+  color: #9ca3af;
+  font-variant-numeric: tabular-nums;
+}
+
+.waitingBadge {
+  margin-top: 4px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  padding: 1px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #6b7280;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.verticalGrid .row {
+  padding: 12px 24px;
+}
+
+.verticalGrid .roomName {
+  font-size: 38px;
+}
+
+.verticalGrid .accentNumber {
+  font-size: 60px;
+}
+
+.verticalGrid .queueRight {
+  padding-left: 24px;
+}
