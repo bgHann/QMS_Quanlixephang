@@ -7,10 +7,19 @@ import {
   Routes,
 } from "react-router-dom";
 
+// Trang xác thực
 import Login from "./pages/auth/login/Login";
 import ForgotPassword from "./pages/auth/forgot/ForgotPassword";
+
+// Layout chính
 import MainLayout from "./layouts/MainLayout";
 
+// Các màn hình hiển thị độc lập
+import DisplayPage from "./pages/display/DisplayPage";
+import CallMonitorPage from "./pages/display/CallMonitorPage";
+import CounterDisplayPage from "./pages/display/CounterDisplayPage";
+
+// Module Cài đặt
 import RoleListPage from "./pages/settings/roles/RoleListPage";
 import RoleDetailPage from "./pages/settings/roles/RoleDetailPage";
 import RoleFormPage from "./pages/settings/roles/RoleFormPage";
@@ -34,14 +43,16 @@ import ServiceDetailPage from "./pages/services/ServiceDetailPage";
 import CounterSelectPage from "./pages/counters/CounterSelectPage";
 import CounterWorkPage from "./pages/counters/CounterWorkPage";
 
-// Dashboard
+// Module Dashboard
 import DashboardPage from "./pages/dashboard/DashboardPage";
 
 // Module Đánh giá
 import ReviewListPage from "./pages/reviews/ReviewListPage";
 
+// Constants
 import { ROUTES } from "./constants/routes";
 
+// Kiểm tra đăng nhập
 function ProtectedRoutes() {
   const accessToken = localStorage.getItem("accessToken");
 
@@ -56,27 +67,37 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Trang mặc định */}
         <Route
           path="/"
           element={<Navigate to={ROUTES.LOGIN} replace />}
         />
 
+        {/* Các trang xác thực */}
         <Route path={ROUTES.LOGIN} element={<Login />} />
-
         <Route
           path="/forgot-password"
           element={<ForgotPassword />}
         />
 
+        {/* Các màn hình hiển thị độc lập */}
+        <Route path="/display" element={<DisplayPage />} />
+        <Route path="/call-monitor" element={<CallMonitorPage />} />
+        <Route
+          path="/counter-display"
+          element={<CounterDisplayPage />}
+        />
+
+        {/* Các trang yêu cầu đăng nhập */}
         <Route element={<ProtectedRoutes />}>
-          {/* Các trang có sidebar + header chung */}
           <Route element={<MainLayout />}>
+            {/* Dashboard */}
             <Route
               path={ROUTES.DASHBOARD}
               element={<DashboardPage />}
             />
 
-            {/* Cài đặt hệ thống */}
+            {/* Module Cài đặt */}
             <Route
               path={ROUTES.ROLES}
               element={<RoleListPage />}
@@ -98,7 +119,7 @@ function App() {
               element={<LogoPage />}
             />
 
-            {/* Thiết bị */}
+            {/* Module Thiết bị */}
             <Route
               path={ROUTES.DEVICES}
               element={<DeviceListPage />}
@@ -108,7 +129,7 @@ function App() {
               element={<DeviceDetailPage />}
             />
 
-            {/* Dịch vụ */}
+            {/* Module Dịch vụ */}
             <Route
               path={ROUTES.SERVICES}
               element={<ServiceListPage />}
@@ -126,13 +147,13 @@ function App() {
               element={<ServiceDetailPage />}
             />
 
-            {/* Quầy dịch vụ */}
+            {/* Module Quầy dịch vụ */}
             <Route
               path={ROUTES.COUNTERS}
               element={<CounterSelectPage />}
             />
 
-            {/* Cấp số */}
+            {/* Module Cấp số */}
             <Route
               path={ROUTES.TICKETS}
               element={<TicketListPage />}
@@ -142,13 +163,13 @@ function App() {
               element={<TicketRulePage />}
             />
 
-            {/* Đánh giá */}
+            {/* Module Đánh giá */}
             <Route
               path={ROUTES.RATINGS}
               element={<ReviewListPage />}
             />
 
-            {/* Luôn để cuối cùng */}
+            {/* Đường dẫn không tồn tại */}
             <Route
               path="*"
               element={
@@ -157,7 +178,7 @@ function App() {
             />
           </Route>
 
-          {/* Màn làm việc của quầy: KHÔNG dùng MainLayout */}
+          {/* Trang làm việc tại quầy */}
           <Route
             path={ROUTES.COUNTER_WORK}
             element={<CounterWorkPage />}

@@ -1,0 +1,297 @@
+
+@import url("https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800&display=swap");
+
+.displayPage {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(226, 234, 240, 0.95),
+      rgba(244, 247, 250, 0.9),
+      rgba(220, 229, 237, 0.95)
+    );
+  font-family: "Raleway", sans-serif;
+  overflow: hidden;
+}
+
+.mainPanel {
+  width: 100%;
+  max-width: 1400px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* HEADER */
+
+.header {
+  width: 100%;
+  min-height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 20px;
+  box-sizing: border-box;
+  background: #fff;
+  border-radius: 12px;
+}
+
+.logo {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
+.organization {
+  color: #465064;
+  font-size: clamp(11px, 1.2vw, 16px);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* MAIN CONTENT */
+
+.displayContent {
+  width: 100%;
+  min-height: 420px;
+  display: grid;
+  grid-template-columns: 32% 68%;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 16px;
+}
+
+/* COUNTER INFO */
+
+.counterInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  box-sizing: border-box;
+  background: linear-gradient(135deg, #e94e0c, #ff7900);
+  color: #fff;
+  text-align: center;
+}
+
+.counterLabel {
+  margin-bottom: 4px;
+  font-size: clamp(16px, 1.5vw, 20px);
+  font-weight: 800;
+}
+
+.counterName {
+  max-width: 100%;
+  font-size: clamp(16px, 1.65vw, 22px);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.closedCounter {
+  background: #d1d5dc;
+  color: #7c8492;
+}
+
+/* RIGHT CONTENT */
+
+.contentArea {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 24px;
+  box-sizing: border-box;
+  background: #fff;
+  overflow: hidden;
+}
+
+.watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0.045;
+}
+
+.watermark img {
+  width: 75%;
+  max-width: 420px;
+  height: 90%;
+  object-fit: contain;
+}
+
+/* ACTIVE STATUS */
+
+.activeContent {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ticketLabel {
+  color: #697386;
+  font-size: clamp(14px, 1.3vw, 18px);
+  font-weight: 800;
+}
+
+.ticketNumber {
+  margin: 4px 0;
+  color: #ff7900;
+  font-size: clamp(55px, 8vw, 100px);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticketStatus {
+  margin-top: 2px;
+  padding: 5px 20px;
+  border: 1px solid #e0e3e8;
+  border-radius: 20px;
+  background: #f8f9fb;
+  color: #697386;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.waitingNumbers {
+  width: 80%;
+  max-width: 500px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px 0;
+  margin-top: 12px;
+}
+
+.waitingNumber {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 28px;
+  border-right: 1px solid #e1e4e9;
+  color: #9ba4b2;
+  font-size: clamp(13px, 1.5vw, 17px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.waitingNumber:nth-child(3n) {
+  border-right: none;
+}
+
+/* PAUSED / CLOSED STATUS */
+
+.statusContent {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.statusTitle {
+  margin: 0;
+  color: #737987;
+  font-size: clamp(35px, 5vw, 58px);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* FOOTER */
+
+.footer {
+  min-height: 35px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #465064;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+  .displayPage {
+    padding: 10px;
+  }
+
+  .header {
+    min-height: 65px;
+  }
+
+  .displayContent {
+    min-height: 350px;
+    grid-template-columns: 32% 68%;
+  }
+
+  .counterInfo {
+    padding: 15px 10px;
+  }
+
+  .contentArea {
+    padding: 12px;
+  }
+
+  .waitingNumbers {
+    width: 95%;
+  }
+}
+
+@media (max-width: 520px) {
+  .displayContent {
+    min-height: 300px;
+    grid-template-columns: 35% 65%;
+  }
+
+  .counterName {
+    font-size: 12px;
+  }
+
+  .counterLabel {
+    font-size: 14px;
+  }
+
+  .ticketNumber {
+    font-size: 42px;
+  }
+
+  .statusTitle {
+    font-size: 28px;
+  }
+
+  .waitingNumbers {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .waitingNumber:nth-child(3n) {
+    border-right: 1px solid #e1e4e9;
+  }
+
+  .waitingNumber:nth-child(2n) {
+    border-right: none;
+  }
+
+  .footer {
+    font-size: 12px;
+  }
+}
