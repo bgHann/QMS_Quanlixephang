@@ -1,7 +1,7 @@
 
 import { mockTickets, mockTicketRules } from "../../mock/tickets.mock";
 
-import {
+import type {
   Ticket,
   TicketFilter,
   TicketStatistics,
@@ -34,14 +34,24 @@ export interface TicketDashboardStatus {
   totalSkipped: number;
 }
 
-export type ApiTicketStatus = string;
+export type ApiTicketStatus =
+  | "Waiting"
+  | "Processing"
+  | "Absent"
+  | "Completed"
+  | "Used"
+  | string;
 
+// Dữ liệu phiếu cấp số trả về từ API /api/Stickers/tickets
 export interface ApiTicket {
   id: string;
-  number: string;
-  issuedAt: string;
+  ticketNumber: string;
   serviceName: string;
+  issuedTime: string;
+  usedTime: string;
   status: ApiTicketStatus;
+  staffName: string;
+  counterName: string;
 }
 
 // Dữ liệu quy tắc cấp số từ API NumberFomular
@@ -143,6 +153,25 @@ async function apiPutJson<T>(
   }
 }
 
+// ==================== FILTER HELPERS ====================
+
+// Chuyển ngày YYYY-MM-DD thành định dạng DateTime API nhận được
+function normalizeDateTime(
+  date: string,
+  isEndDate = false,
+): string {
+  if (!date) return date;
+
+  // Nếu đã là DateTime thì giữ nguyên
+  if (date.includes("T")) {
+    return date;
+  }
+
+  return isEndDate
+    ? `${date}T23:59:59`
+    : `${date}T00:00:00`;
+}
+
 // ==================== LOCAL STORAGE ====================
 
 function readStorage<T>(key: string, fallback: T): T {
@@ -223,12 +252,11 @@ export const ticketService = {
     );
   },
 
-  // API 2: Danh sách phiếu cấp số
+  // API 2: Danh sách phiếu cấp số toàn hệ thống
   async getFilteredTickets(
     filters: TicketFilter,
     page = 1,
     pageSize = 10,
-    counterId = COUNTER_ID,
   ): Promise<ApiPageResult<ApiTicket>> {
     const params = new URLSearchParams();
 
@@ -239,20 +267,30 @@ export const ticketService = {
       params.append("keyword", filters.keyword.trim());
     }
 
+    if (filters.serviceName?.trim()) {
+      params.append("serviceName", filters.serviceName.trim());
+    }
+
     if (filters.status) {
       params.append("status", String(filters.status));
     }
 
     if (filters.startDate) {
-      params.append("startDate", filters.startDate);
+      params.append(
+        "startDate",
+        normalizeDateTime(filters.startDate),
+      );
     }
 
     if (filters.endDate) {
-      params.append("endDate", filters.endDate);
+      params.append(
+        "endDate",
+        normalizeDateTime(filters.endDate, true),
+      );
     }
 
     return apiRequest<ApiPageResult<ApiTicket>>(
-      `/api/Counters/${counterId}/queue/tickets/filter?${params.toString()}`,
+      `/api/Stickers/tickets?${params.toString()}`,
     );
   },
 

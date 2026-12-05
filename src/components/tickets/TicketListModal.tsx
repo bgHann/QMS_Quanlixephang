@@ -4,9 +4,7 @@ import { Button, Select, Table, Tag, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 
 import type { TicketFilter } from "../../types/ticket";
-import {
-  ticketService,
-} from "../../api/services/ticketService";
+import { ticketService } from "../../api/services/ticketService";
 import type { ApiTicket } from "../../api/services/ticketService";
 
 import styles from "./TicketList.module.css";
@@ -21,36 +19,58 @@ interface TicketListModalProps {
 
 const getStatusInfo = (status: string) => {
   switch (status) {
-    case "WAITING_ASSIGN":
+    case "Waiting":
       return {
-        label: "Chờ phân công",
+        label: "Đang chờ",
         color: "orange",
       };
 
-    case "WAITING_ACCEPT":
+    case "Processing":
       return {
-        label: "Chờ tiếp nhận",
-        color: "gold",
-      };
-
-    case "ASSIGNED":
-      return {
-        label: "Đã phân công",
+        label: "Đang sử dụng",
         color: "blue",
       };
 
-    case "ACCEPTED":
+    case "Completed":
+    case "Used":
       return {
-        label: "Đã tiếp nhận",
+        label: "Đã sử dụng",
         color: "green",
+      };
+
+    case "Absent":
+      return {
+        label: "Vắng mặt",
+        color: "red",
       };
 
     default:
       return {
-        label: status,
+        label: status || "Không xác định",
         color: "default",
       };
   }
+};
+
+// ==================== FORMAT DATE ====================
+
+const formatDateTime = (dateString: string): string => {
+  if (!dateString) return "-";
+
+  const date = new Date(dateString);
+
+  if (Number.isNaN(date.getTime())) {
+    return dateString;
+  }
+
+  return date.toLocaleString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 };
 
 // ==================== COMPONENT ====================
@@ -79,6 +99,7 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
     setPage(1);
   }, [
     filters.keyword,
+    filters.serviceName,
     filters.status,
     filters.startDate,
     filters.endDate,
@@ -97,7 +118,7 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
         const result = await ticketService.getFilteredTickets(
           filters,
           page,
-          pageSize
+          pageSize,
         );
 
         if (!isMounted) return;
@@ -105,7 +126,7 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
         setTickets(result.items || []);
         setTotal(result.total || 0);
 
-        console.log("API danh sách cấp số:", result);
+        console.log("API danh sách cấp số toàn hệ thống:", result);
       } catch (error) {
         console.error("Lỗi lấy danh sách cấp số:", error);
 
@@ -130,6 +151,7 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
     page,
     pageSize,
     filters.keyword,
+    filters.serviceName,
     filters.status,
     filters.startDate,
     filters.endDate,
@@ -141,8 +163,8 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
   const columns: ColumnsType<ApiTicket> = [
     {
       title: "Số thứ tự",
-      dataIndex: "number",
-      key: "number",
+      dataIndex: "ticketNumber",
+      key: "ticketNumber",
       width: 120,
     },
     {
@@ -153,9 +175,10 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
     },
     {
       title: "Thời gian cấp",
-      dataIndex: "issuedAt",
-      key: "issuedAt",
+      dataIndex: "issuedTime",
+      key: "issuedTime",
       width: 200,
+      render: (issuedTime: string) => formatDateTime(issuedTime),
     },
     {
       title: "Trạng thái",
@@ -178,7 +201,7 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
 
   const totalPages = Math.max(
     1,
-    Math.ceil(total / pageSize)
+    Math.ceil(total / pageSize),
   );
 
   // ==================== RENDER ====================
@@ -194,11 +217,6 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
           size="small"
           pagination={false}
           scroll={{ x: 700 }}
-          rowClassName={(record) =>
-            record.status === "ASSIGNED"
-              ? styles.highlightRow
-              : ""
-          }
           locale={{
             emptyText: "Không có dữ liệu cấp số",
           }}

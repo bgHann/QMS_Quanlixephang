@@ -94,27 +94,36 @@ const TicketListPage: React.FC = () => {
 
   // ==================== FILTERS ====================
 
-  const handleDateChange = (
-    dates: [Dayjs | null, Dayjs | null] | null
-  ) => {
-    setFilters((prev) => ({
-      ...prev,
-      startDate: dates?.[0]?.format("YYYY-MM-DD"),
-      endDate: dates?.[1]?.format("YYYY-MM-DD"),
-    }));
-  };
-
+  // Tìm kiếm theo số thứ tự, tên dịch vụ hoặc nhân viên
   const handleSearch = (keyword: string) => {
     setFilters((prev) => ({
       ...prev,
-      keyword,
+      keyword: keyword.trimStart(),
     }));
   };
 
+  // Lọc theo trạng thái API
   const handleStatusChange = (status?: string) => {
     setFilters((prev) => ({
       ...prev,
-      status: status as TicketFilter["status"],
+      status: status
+        ? (status as TicketFilter["status"])
+        : undefined,
+    }));
+  };
+
+  // Lọc theo khoảng thời gian
+  const handleDateChange = (
+    dates: [Dayjs | null, Dayjs | null] | null,
+  ) => {
+    setFilters((prev) => ({
+      ...prev,
+      startDate: dates?.[0]
+        ? dates[0].format("YYYY-MM-DD")
+        : undefined,
+      endDate: dates?.[1]
+        ? dates[1].format("YYYY-MM-DD")
+        : undefined,
     }));
   };
 
@@ -175,6 +184,7 @@ const TicketListPage: React.FC = () => {
 
       {/* Filters */}
       <div className={styles.filters}>
+        {/* Tìm kiếm */}
         <div className={styles.filterItem}>
           <div className={styles.filterTitle}>
             Tìm kiếm
@@ -184,12 +194,14 @@ const TicketListPage: React.FC = () => {
             placeholder="Tìm kiếm"
             prefix={<SearchOutlined />}
             allowClear
+            value={filters.keyword || ""}
             onChange={(event) =>
               handleSearch(event.target.value)
             }
           />
         </div>
 
+        {/* Trạng thái */}
         <div className={styles.filterItem}>
           <div className={styles.filterTitle}>
             Trạng thái
@@ -198,28 +210,34 @@ const TicketListPage: React.FC = () => {
           <Select
             placeholder="Trạng thái"
             allowClear
+            value={filters.status || undefined}
+            onChange={handleStatusChange}
             options={[
               {
-                label: "Chờ phân công",
-                value: "WAITING_ASSIGN",
+                label: "Đang chờ",
+                value: "Waiting",
               },
               {
-                label: "Chờ tiếp nhận",
-                value: "WAITING_ACCEPT",
+                label: "Đang sử dụng",
+                value: "Processing",
               },
               {
-                label: "Đã phân công",
-                value: "ASSIGNED",
+                label: "Vắng mặt",
+                value: "Absent",
               },
               {
-                label: "Đã tiếp nhận",
-                value: "ACCEPTED",
+                label: "Đã sử dụng",
+                value: "Completed",
+              },
+              {
+                label: "Đã sử dụng",
+                value: "Used",
               },
             ]}
-            onChange={handleStatusChange}
           />
         </div>
 
+        {/* Thời gian */}
         <div className={styles.filterDate}>
           <div className={styles.filterTitle}>
             Chọn thời gian
@@ -229,9 +247,10 @@ const TicketListPage: React.FC = () => {
             format="DD/MM/YYYY"
             placeholder={["Từ ngày", "Đến ngày"]}
             suffixIcon={<CalendarOutlined />}
+            allowClear
             onChange={(dates) =>
               handleDateChange(
-                dates as [Dayjs | null, Dayjs | null] | null
+                dates as [Dayjs | null, Dayjs | null] | null,
               )
             }
           />
