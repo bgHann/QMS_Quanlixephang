@@ -15,6 +15,7 @@ import type { PageResult } from '../../types/common';
 import { countersMock } from '../../mock/counters.mock';
 import { getErrorMessage } from '../../utils/error';
 import { getCurrentUserId } from '../../utils/auth';
+import { ticketNumberFromAudio } from '../../utils/playAudioSequence';
 
 const delay = (ms = 300) => new Promise((r) => setTimeout(r, ms));
 
@@ -67,6 +68,8 @@ interface CalledTicketDto {
     number?: string | null;
     serviceName?: string | null;
     issuedAt?: string | null;
+    issuanceTime?: string | null;
+    audioSequence?: string[] | null;
     status?: string | null;
 }
 
@@ -93,14 +96,18 @@ const HISTORY_RESULT_MAP: Record<string, HistoryResult> = {
 const toHistoryResult = (r: string): HistoryResult =>
     HISTORY_RESULT_MAP[(r ?? '').toUpperCase()] ?? (r as HistoryResult);
 
-const toCalled = (d: CalledTicketDto): QueueTicket => ({
-    id: d.sttId ?? d.id ?? '',
-    number: d.number ?? (d.ticketNumber != null ? String(d.ticketNumber) : ''),
-    issuedAt: d.issuedAt ? toIso(d.issuedAt) : '',
-    serviceName: d.serviceName ?? '',
-    status: (d.status as QueueStatus) ?? 'ACCEPTED',
-});
-
+const toCalled = (d: CalledTicketDto): QueueTicket => {
+    const fromBe = d.number ?? (d.ticketNumber != null ? String(d.ticketNumber) : '');
+    return {
+        id: d.sttId ?? d.id ?? '',
+        // BE chưa trả số thứ tự nên tạm ghép từ audioSequence
+        number: fromBe || ticketNumberFromAudio(d.audioSequence ?? []) || String(d.sttId ?? ''),
+        issuedAt: toIso(d.issuedAt ?? d.issuanceTime ?? ''),
+        serviceName: d.serviceName ?? '',
+        status: (d.status as QueueStatus) ?? 'ACCEPTED',
+        audioSequence: d.audioSequence ?? [],
+    };
+};
 // BE có thể trả một đối tượng, một mảng, hoặc mảng nằm trong tickets/items/data
 const toCalledList = (data: unknown): QueueTicket[] => {
     if (Array.isArray(data)) return data.map(toCalled);
@@ -235,13 +242,15 @@ export const counterService = {
         });
     },
 
-    async recallTicket(counterId: string, ticketId: string): Promise<void> {
+    // Gọi lại một số, trả về danh sách file âm thanh để phát (nếu BE có trả)
+    async recallTicket(counterId: string, ticketId: string): Promise<string[]> {
         return request(async () => {
-            await axios.post(
+            const res = await axios.post(
                 `/api/counters/${counterId}/tickets/${encodeURIComponent(ticketId)}/recall`,
                 null,
                 { params: userParams() },
             );
+            return toCalledList(res.data)[0]?.audioSequence ?? [];
         });
     },
 
@@ -273,7 +282,6 @@ export const counterService = {
         });
     },
 
-    // ===== Chuyển quầy: danh sách quầy lấy thật, thao tác chuyển còn tạm (chưa nối Transfers) =====
     // ===== Chuyển quầy: danh sách quầy lấy thật, thao tác chuyển còn tạm (chưa nối Transfers) =====
     async getTransferTargets(counterId: string): Promise<CounterSummary[]> {
         const res = await counterService.getList({ page: 1, pageSize: 100 });

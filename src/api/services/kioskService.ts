@@ -1,3 +1,4 @@
+import axios from 'axios';
 import type {
     KioskCounterOption,
     KioskLoginCode,
@@ -5,22 +6,53 @@ import type {
     KioskService,
     KioskTicket,
 } from '../../types/kiosk';
+import { getErrorMessage } from '../../utils/error';
 
 const CODE_LIFETIME = 60;
+
+// TODO: BE đang bắt buộc counterId và userId khi cấp số (đáng lẽ BE tự chọn quầy).
+// Tạm dùng quầy và người dùng đang thử, gỡ đi khi BE sửa.
+const TEMP_COUNTER_ID = 5;
+const TEMP_USER_ID = 4;
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomCode = () => String(Math.floor(100000 + Math.random() * 900000));
 
-const MOCK_SERVICES: KioskService[] = [
-    { id: 1, name: 'Tổ đấu bán phi địa giới hành chính lĩnh vực nông nghiệp và môi trường', currentTicket: null, isOpen: true },
-    { id: 2, name: 'Lĩnh vực Chứng thực', currentTicket: '203010', isOpen: true },
-    { id: 3, name: 'Quầy Dịch Vụ Khách Hàng - Hỗ Trợ Thông Tin, Thanh Toán, Bảo Trì Thiết Bị và Giải Đáp Thắc Mắc Ngay', currentTicket: null, isOpen: false },
-    { id: 4, name: 'Khám Bệnh', currentTicket: '203011', isOpen: true },
-    { id: 5, name: 'Tư vấn', currentTicket: '203012', isOpen: true },
-    { id: 6, name: 'Thanh toán', currentTicket: '203013', isOpen: true },
-    { id: 7, name: 'Đăng ký', currentTicket: '203014', isOpen: true },
-    { id: 8, name: 'Bảo hành', currentTicket: null, isOpen: false },
-];
+async function request<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+        return await fn();
+    } catch (error) {
+        throw new Error(getErrorMessage(error));
+    }
+}
+
+// ===== Kiểu dữ liệu BE trả về =====
+interface ServiceKioskDto {
+    serviceId: string;
+    serviceName: string;
+    statusActive: string;
+    isDisabled: boolean; // ngoài giờ làm việc
+    isBlurred: boolean; // trong giờ nhưng chưa có quầy mở
+    lastSTT?: string; // số cấp gần nhất, "Chưa có" nếu chưa cấp
+    LastSTT?: string;
+    lastMinutes: number;
+}
+
+interface TicketReceiptDto {
+    ticketNumber: string;
+    serviceName: string;
+    issuanceTime: string;
+    expiryTime: string;
+    waitMinute: number | null;
+    qrCodeData: string;
+}
+
+interface DeviceLoginResult {
+    deviceId: string;
+    deviceName: string;
+    sessionToken: string;
+    sessionExpiresAt: string;
+}
 
 const MOCK_COUNTERS: KioskCounterOption[] = [
     { value: 1, label: 'Quầy 1' },
@@ -28,10 +60,20 @@ const MOCK_COUNTERS: KioskCounterOption[] = [
     { value: 3, label: 'Quầy 3' },
 ];
 
-const lastNumbers: Record<number, number> = {};
+const toKioskService = (d: ServiceKioskDto): KioskService => {
+    const last = d.lastSTT ?? d.LastSTT ?? '';
+    return {
+        id: Number(String(d.serviceId).replace(/\D/g, '')),
+        name: d.serviceName,
+        currentTicket: last && last !== 'Chưa có' ? last : null,
+        // Chỉ cho bấm khi trong giờ làm việc và có quầy đang mở
+        isOpen: !d.isDisabled && !d.isBlurred,
+    };
+};
 
 export const kioskService = {
-    // TODO: thay bằng POST /api/Device/generate-code/{deviceId}
+    // TODO: luồng thật của BE là CMS tạo mã (POST /api/Device/generate-code/{deviceId}),
+    // rồi nhập deviceId + mã vào Kiosk. Tạm giữ bản giả cho màn QR hiện tại.
     async generateLoginCode(): Promise<KioskLoginCode> {
         await delay(300);
         const code = randomCode();
@@ -42,42 +84,61 @@ export const kioskService = {
         };
     },
 
-    // TODO: thay bằng gọi lại API kiểm tra ghép nối (POST /api/Device/login...) mỗi vài giây
+    // TODO: BE chưa có API chờ xác nhận ghép nối
     async waitForConfirm(): Promise<string> {
         await delay(3000);
         return 'KSK-001';
     },
 
-    // TODO: thay bằng GET /api/Kiosk/{kioskDeviceId}
-    async getServices(_kioskDeviceId: string): Promise<KioskService[]> {
-        await delay(300);
-        return MOCK_SERVICES;
+    // Đăng nhập thiết bị bằng deviceId + mã 6 số (POST /api/Device/login)
+    async loginDevice(deviceId: string, code: string): Promise<DeviceLoginResult> {
+        return request(async () => {
+            const res = await axios.post<DeviceLoginResult>('/api/Device/login', { deviceId, code });
+            return res.data;
+        });
     },
 
-    // TODO: thay bằng POST /api/Kiosk/ticket/{serviceId}?counterId=&userId= (BE đang bắt buộc 2 tham số này)
+    // CMS dùng để tạo mã đăng nhập cho một thiết bị (POST /api/Device/generate-code/{deviceId})
+    async generateCodeForDevice(deviceId: string): Promise<string> {
+        return request(async () => {
+            const res = await axios.post<{ message: string; code: string }>(
+                `/api/Device/generate-code/${encodeURIComponent(deviceId)}`,
+            );
+            return res.data.code;
+        });
+    },
+
+    // Danh sách dịch vụ gắn với thiết bị Kiosk
+    async getServices(kioskDeviceId: string): Promise<KioskService[]> {
+        return request(async () => {
+            const res = await axios.get<ServiceKioskDto[]>(
+                `/api/Kiosk/${encodeURIComponent(kioskDeviceId)}`,
+            );
+            return res.data.map(toKioskService);
+        });
+    },
+
+    // Bấm dịch vụ để lấy số
     async createTicket(serviceId: number): Promise<KioskTicket> {
-        await delay(500);
-        const service = MOCK_SERVICES.find((s) => s.id === serviceId);
-        if (!service || !service.isOpen) {
-            throw new Error('Dịch vụ hiện đang ngoài giờ hoạt động');
-        }
-        const next = (lastNumbers[serviceId] ?? 0) + 1;
-        lastNumbers[serviceId] = next;
-        const ticketNumber = `A${String(next).padStart(3, '0')}`;
-        const now = new Date();
-        const endOfDay = new Date(now);
-        endOfDay.setHours(23, 59, 59, 999);
-        return {
-            ticketNumber,
-            serviceName: service.name,
-            issuedAt: now.toISOString(),
-            expiresAt: endOfDay.toISOString(),
-            waitMinutes: next * 5,
-            qrValue: `https://example.com/evaluate?stt=${ticketNumber}`,
-        };
+        return request(async () => {
+            const res = await axios.post<TicketReceiptDto>(
+                `/api/Kiosk/ticket/${serviceId}`,
+                null,
+                { params: { counterId: TEMP_COUNTER_ID, userId: TEMP_USER_ID } },
+            );
+            const t = res.data;
+            return {
+                ticketNumber: t.ticketNumber,
+                serviceName: t.serviceName,
+                issuedAt: t.issuanceTime,
+                expiresAt: t.expiryTime,
+                waitMinutes: t.waitMinute,
+                qrValue: t.qrCodeData,
+            };
+        });
     },
 
-    // TODO: thay bằng API đánh giá của BE khi có
+    // TODO: BE chưa có API đánh giá, giữ bản giả
     async getCounterOptions(): Promise<KioskCounterOption[]> {
         await delay(200);
         return MOCK_COUNTERS;

@@ -10,6 +10,9 @@ import { HISTORY_RESULT_COLOR, HISTORY_RESULT_LABEL } from '../../constants/enum
 import { CallingTicket, HandlingHistory } from '../../types/counter';
 import styles from './CallPanel.module.css';
 import TransferModal from './TransferModal';
+import { playAudioSequence } from '../../utils/playAudioSequence';
+
+
 const MAX_BATCH = 6; // SRS OPR-03: tối đa 6 số một lần
 
 interface Props {
@@ -64,6 +67,8 @@ export default function CallPanel({ counterId, waiting, onChanged }: Props) {
             setCalling(next); // bỏ các số đã xử lý ở lượt trước
             setMode(count === 1 ? 'single' : 'multi');
             setChecked(next.map((t) => t.id));
+            const audio = picked.flatMap((t) => t.audioSequence ?? []);
+            if (audio.length > 0) void playAudioSequence(audio);
             onChanged();
         } catch {
             message.error('Gọi số thất bại, vui lòng thử lại');
@@ -103,8 +108,22 @@ export default function CallPanel({ counterId, waiting, onChanged }: Props) {
         }
     };
 
-    const handleRecall = () => {
-        message.success(`Đang gọi lại số ${checkedTickets.map((t) => t.number).join(', ')}`);
+    const handleRecall = async () => {
+        if (noneChecked) return;
+        setBusy(true);
+        try {
+            const audio: string[] = [];
+            for (const t of checkedTickets) {
+                const files = await counterService.recallTicket(counterId, t.id);
+                audio.push(...files);
+            }
+            message.success(`Đang gọi lại số ${checkedTickets.map((t) => t.number).join(', ')}`);
+            if (audio.length > 0) void playAudioSequence(audio);
+        } catch (error) {
+            message.error(error instanceof Error ? error.message : 'Gọi lại thất bại');
+        } finally {
+            setBusy(false);
+        }
     };
 
     const toggleOne = (id: string) =>
