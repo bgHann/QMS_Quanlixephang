@@ -1,23 +1,30 @@
+
 import { useState } from "react";
 import { Button, Layout, Menu } from "antd";
-
 import type { MenuProps } from "antd";
 
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
-
-import { LeftOutlined, RightOutlined } from "@ant-design/icons";
+import {
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 
 import {
-  LayoutDashboard,
-  Monitor,
-  MessagesSquare,
-  MessageSquare,
-  Hospital,
-  FileText,
-  Settings,
-} from "lucide-react";
+  BankOutlined,
+  CommentOutlined,
+  DashboardOutlined,
+  DesktopOutlined,
+  FileTextOutlined,
+  LeftOutlined,
+  MessageOutlined,
+  RightOutlined,
+  SettingOutlined,
+} from "@ant-design/icons";
 
-import { findPageTitle, ROUTES } from "../constants/routes";
+import {
+  findPageTitle,
+  ROUTES,
+} from "../constants/routes";
 
 import logo from "../assets/images/Logo.png";
 import HeaderUser from "../components/common/HeaderUser";
@@ -28,37 +35,37 @@ const { Sider, Header, Content } = Layout;
 const menuItems: MenuProps["items"] = [
   {
     key: ROUTES.DASHBOARD,
-    icon: <LayoutDashboard size={18} strokeWidth={1.8} />,
+    icon: <DashboardOutlined />,
     label: "Dashboard",
   },
   {
     key: ROUTES.DEVICES,
-    icon: <Monitor size={18} strokeWidth={1.8} />,
+    icon: <DesktopOutlined />,
     label: "Thiết bị",
   },
   {
     key: ROUTES.SERVICES,
-    icon: <MessagesSquare size={18} strokeWidth={1.8} />,
+    icon: <MessageOutlined />,
     label: "Dịch vụ",
   },
   {
     key: ROUTES.COUNTERS,
-    icon: <Hospital size={18} strokeWidth={1.8} />,
+    icon: <BankOutlined />,
     label: "Quầy dịch vụ",
   },
   {
     key: ROUTES.TICKETS,
-    icon: <FileText size={18} strokeWidth={1.8} />,
+    icon: <FileTextOutlined />,
     label: "Cấp số",
   },
   {
     key: ROUTES.RATINGS,
-    icon: <MessageSquare size={18} strokeWidth={1.8} />,
+    icon: <CommentOutlined />,
     label: "Đánh giá",
   },
   {
     key: "settings",
-    icon: <Settings size={18} strokeWidth={1.8} />,
+    icon: <SettingOutlined />,
     label: "Cài đặt hệ thống",
     children: [
       { key: ROUTES.ROLES, label: "Quản lý vai trò" },
@@ -71,29 +78,66 @@ const menuItems: MenuProps["items"] = [
 export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false);
 
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
 
   const page = findPageTitle(pathname);
 
   // Xác định trang cấp số
   const isTicketPage =
-    pathname === ROUTES.TICKETS || pathname.startsWith(`${ROUTES.TICKETS}/`);
+    pathname === ROUTES.TICKETS ||
+    pathname.startsWith(`${ROUTES.TICKETS}/`);
 
-  // Xác định trang cài đặt quy tắc
+  // Xác định trang cài đặt quy tắc cấp số
   const isTicketRulesPage =
     pathname === ROUTES.TICKET_RULES ||
     pathname.startsWith(`${ROUTES.TICKET_RULES}/`);
 
-  // Tiêu đề phía dưới
-  const headerTitle = isTicketRulesPage
-    ? "Quy tắc cấp số"
-    : isTicketPage
-      ? "Danh sách cấp số"
-      : page?.title;
+  // Xác định trang đánh giá
+  const isRatingsPage =
+    pathname === ROUTES.RATINGS ||
+    pathname.startsWith(`${ROUTES.RATINGS}/`);
 
-  // Tiêu đề phía trên
-  const headerParent = isTicketPage ? "Cấp số" : page?.parent;
+  // Xác định tab đang hiển thị trong trang đánh giá
+  const searchParams = new URLSearchParams(search);
+  const isReviewTemplate = searchParams.get("tab") === "template";
+
+  // Tiêu đề dòng dưới Header
+  const headerTitle = isRatingsPage
+    ? isReviewTemplate
+      ? "Cài đặt mẫu đánh giá"
+      : "Danh sách đánh giá"
+    : isTicketRulesPage
+      ? "Quy tắc cấp số"
+      : isTicketPage
+        ? "Danh sách cấp số"
+        : page?.title;
+
+  // Tiêu đề dòng trên Header
+  const headerParent = isRatingsPage
+    ? "Đánh giá"
+    : isTicketPage
+      ? "Cấp số"
+      : page?.parent;
+
+  // Xác định menu đang được chọn
+  const selectedMenuKey = pathname.startsWith(ROUTES.ROLES)
+    ? ROUTES.ROLES
+    : pathname.startsWith(ROUTES.ACCOUNTS)
+      ? ROUTES.ACCOUNTS
+      : pathname.startsWith(ROUTES.LOGO)
+        ? ROUTES.LOGO
+        : pathname.startsWith(ROUTES.TICKETS)
+          ? ROUTES.TICKETS
+          : pathname.startsWith(ROUTES.RATINGS)
+            ? ROUTES.RATINGS
+            : pathname.startsWith(ROUTES.DEVICES)
+              ? ROUTES.DEVICES
+              : pathname.startsWith(ROUTES.SERVICES)
+                ? ROUTES.SERVICES
+                : pathname.startsWith(ROUTES.COUNTERS)
+                  ? ROUTES.COUNTERS
+                  : pathname;
 
   return (
     <Layout className={styles.layout}>
@@ -125,16 +169,12 @@ export default function MainLayout() {
         <Menu
           mode="inline"
           items={menuItems}
-          selectedKeys={[
-            pathname.startsWith(ROUTES.ROLES)
-              ? ROUTES.ROLES
-              : pathname.startsWith(ROUTES.TICKETS)
-                ? ROUTES.TICKETS
-                : pathname.startsWith(ROUTES.DEVICES)
-                  ? ROUTES.DEVICES
-                  : pathname,
-          ]}
-          defaultOpenKeys={pathname.startsWith("/settings") ? ["settings"] : []}
+          selectedKeys={[selectedMenuKey]}
+          defaultOpenKeys={
+            pathname.startsWith("/settings")
+              ? ["settings"]
+              : []
+          }
           onClick={({ key }) => navigate(key)}
           className={styles.menu}
         />
@@ -146,9 +186,14 @@ export default function MainLayout() {
         <Header className={styles.header}>
           <div className={styles.headerTitleWrap}>
             {headerParent && (
-              <div className={styles.pageParent}>{headerParent}</div>
+              <div className={styles.pageParent}>
+                {headerParent}
+              </div>
             )}
-            <div className={styles.pageTitle}>{headerTitle}</div>
+
+            <div className={styles.pageTitle}>
+              {headerTitle}
+            </div>
           </div>
 
           <HeaderUser />
