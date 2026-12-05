@@ -1,4 +1,3 @@
-
 import {
   BrowserRouter,
   Navigate,
@@ -9,6 +8,10 @@ import {
 
 import Login from "./pages/auth/login/Login";
 import ForgotPassword from "./pages/auth/forgot/ForgotPassword";
+import SendEmail from "./pages/auth/forgot/SendEmail";
+import VerifyOtp from "./pages/auth/vetifyOtp/VetifyOtp";
+import ResetPassword from "./pages/auth/resetPassword/ResetPassword";
+
 import MainLayout from "./layouts/MainLayout";
 
 import RoleListPage from "./pages/settings/roles/RoleListPage";
@@ -17,27 +20,27 @@ import RoleFormPage from "./pages/settings/roles/RoleFormPage";
 import AccountListPage from "./pages/settings/accounts/AccountListPage";
 import LogoPage from "./pages/settings/logo/LogoPage";
 
-// Module Cấp số
+// module cấp số
 import TicketListPage from "./pages/tickets/TicketListPage";
 import TicketRulePage from "./pages/tickets/TicketRulePage";
 
-// Module Thiết bị
+// module thiết bị
 import DeviceListPage from "./pages/devices/DeviceListPage";
 import DeviceDetailPage from "./pages/devices/DeviceDetailPage";
 
-// Module Dịch vụ
+// module dịch vụ
 import ServiceListPage from "./pages/services/ServiceListPage";
 import AddServicePage from "./pages/services/AddServicePage";
 import ServiceDetailPage from "./pages/services/ServiceDetailPage";
 
-// Module Quầy dịch vụ
+// module quầy dịch vụ
 import CounterSelectPage from "./pages/counters/CounterSelectPage";
 import CounterWorkPage from "./pages/counters/CounterWorkPage";
 
-// Dashboard
+// dashboard
 import DashboardPage from "./pages/dashboard/DashboardPage";
 
-// Module Đánh giá
+// module đánh giá
 import ReviewListPage from "./pages/reviews/ReviewListPage";
 
 import { ROUTES } from "./constants/routes";
@@ -56,112 +59,57 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route
-          path="/"
-          element={<Navigate to={ROUTES.LOGIN} replace />}
-        />
+        <Route path="/" element={<Navigate to={ROUTES.LOGIN} replace />} />
 
         <Route path={ROUTES.LOGIN} element={<Login />} />
-
-        <Route
-          path="/forgot-password"
-          element={<ForgotPassword />}
-        />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/SendEmail" element={<SendEmail />} />
+        <Route path="/verify-otp" element={<VerifyOtp />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         <Route element={<ProtectedRoutes />}>
-          {/* Các trang có sidebar + header chung */}
           <Route element={<MainLayout />}>
-            <Route
-              path={ROUTES.DASHBOARD}
-              element={<DashboardPage />}
-            />
+            <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
 
-            {/* Cài đặt hệ thống */}
-            <Route
-              path={ROUTES.ROLES}
-              element={<RoleListPage />}
-            />
-            <Route
-              path={ROUTES.ROLE_CREATE}
-              element={<RoleFormPage />}
-            />
-            <Route
-              path={ROUTES.ROLE_DETAIL}
-              element={<RoleDetailPage />}
-            />
-            <Route
-              path={ROUTES.ACCOUNTS}
-              element={<AccountListPage />}
-            />
-            <Route
-              path={ROUTES.LOGO}
-              element={<LogoPage />}
-            />
+            {/* cài đặt hệ thống */}
+            <Route path={ROUTES.ROLES} element={<RoleListPage />} />
+            <Route path={ROUTES.ROLE_CREATE} element={<RoleFormPage />} />
+            <Route path={ROUTES.ROLE_DETAIL} element={<RoleDetailPage />} />
+            <Route path={ROUTES.ACCOUNTS} element={<AccountListPage />} />
+            <Route path={ROUTES.LOGO} element={<LogoPage />} />
 
-            {/* Thiết bị */}
-            <Route
-              path={ROUTES.DEVICES}
-              element={<DeviceListPage />}
-            />
-            <Route
-              path={ROUTES.DEVICE_DETAIL}
-              element={<DeviceDetailPage />}
-            />
+            {/* thiết bị */}
+            <Route path={ROUTES.DEVICES} element={<DeviceListPage />} />
+            <Route path={ROUTES.DEVICE_DETAIL} element={<DeviceDetailPage />} />
 
-            {/* Dịch vụ */}
-            <Route
-              path={ROUTES.SERVICES}
-              element={<ServiceListPage />}
-            />
-            <Route
-              path={ROUTES.SERVICE_CREATE}
-              element={<AddServicePage />}
-            />
-            <Route
-              path={ROUTES.SERVICE_EDIT}
-              element={<AddServicePage />}
-            />
+            {/* dịch vụ */}
+            <Route path={ROUTES.SERVICES} element={<ServiceListPage />} />
+            <Route path={ROUTES.SERVICE_CREATE} element={<AddServicePage />} />
+            <Route path={ROUTES.SERVICE_EDIT} element={<AddServicePage />} />
             <Route
               path={ROUTES.SERVICE_DETAIL}
               element={<ServiceDetailPage />}
             />
 
-            {/* Quầy dịch vụ */}
-            <Route
-              path={ROUTES.COUNTERS}
-              element={<CounterSelectPage />}
-            />
+            {/* quầy dịch vụ */}
+            <Route path={ROUTES.COUNTERS} element={<CounterSelectPage />} />
 
-            {/* Cấp số */}
-            <Route
-              path={ROUTES.TICKETS}
-              element={<TicketListPage />}
-            />
-            <Route
-              path={ROUTES.TICKET_RULES}
-              element={<TicketRulePage />}
-            />
+            {/* cấp số */}
+            <Route path={ROUTES.TICKETS} element={<TicketListPage />} />
+            <Route path={ROUTES.TICKET_RULES} element={<TicketRulePage />} />
 
-            {/* Đánh giá */}
-            <Route
-              path={ROUTES.RATINGS}
-              element={<ReviewListPage />}
-            />
+            {/* đánh giá */}
+            <Route path={ROUTES.RATINGS} element={<ReviewListPage />} />
 
-            {/* Luôn để cuối cùng */}
+            {/* trang không tồn tại */}
             <Route
               path="*"
-              element={
-                <Navigate to={ROUTES.DASHBOARD} replace />
-              }
+              element={<Navigate to={ROUTES.DASHBOARD} replace />}
             />
           </Route>
 
-          {/* Màn làm việc của quầy: KHÔNG dùng MainLayout */}
-          <Route
-            path={ROUTES.COUNTER_WORK}
-            element={<CounterWorkPage />}
-          />
+          {/* màn làm việc của quầy không dùng main layout */}
+          <Route path={ROUTES.COUNTER_WORK} element={<CounterWorkPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
