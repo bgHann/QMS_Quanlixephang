@@ -1,0 +1,194 @@
+.box {
+  width: 380px;
+  max-width: 100%;
+  padding: 14px;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.headerTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.softRejectBtn,
+.softAcceptBtn {
+  border: none;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.softRejectBtn {
+  background: #ffe4e6;
+  color: #f43f5e;
+}
+
+.softAcceptBtn {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.softRejectBtn:disabled,
+.softAcceptBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.list::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 999px;
+}
+
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #fed7aa;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ff7506;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+}
+
+.cardTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ff7506;
+  line-height: 1.35;
+}
+
+.cardDesc {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #4b5563;
+  line-height: 1.4;
+}
+
+.cardDesc strong {
+  color: #1f2937;
+  font-weight: 600;
+}
+
+.cardBottom {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.countdown {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.rejectText,
+.acceptText {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rejectText {
+  color: #ef4444;
+}
+
+.acceptText {
+  color: #22c55e;
+}
+
+.rejectText:disabled,
+.acceptText:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.box .pillRejectBtn {
+  height: 38px;
+  border-radius: 999px;
+  border-color: #e5e7eb;
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.box .pillAcceptBtn {
+  height: 38px;
+  border-radius: 999px;
+  background: #22c55e;
+  border-color: #22c55e;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.box .pillAcceptBtn:hover,
+.box .pillAcceptBtn:focus {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
