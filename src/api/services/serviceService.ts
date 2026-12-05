@@ -1,3 +1,4 @@
+
 import type {
   Service,
   ServiceListParams,
@@ -7,6 +8,30 @@ import type {
 } from "../../types/service";
 
 import { servicesMock, countersMock } from "../../mock/services.mock";
+
+const API_BASE_URL =
+  process.env.REACT_APP_API_URL || "http://localhost:5201";
+
+// ==================== API TYPES ====================
+
+export interface ApiService {
+  id: number;
+  serviceCode: string;
+  serviceName: string;
+  counterIds: string[];
+  status: string;
+  createdAt: string;
+  description?: string;
+  assignmentMethod?: string;
+  imageUrl?: string | null;
+}
+
+export interface ApiServicePageResult {
+  items: ApiService[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
 
 export interface ServicePageResult {
   items: Service[];
@@ -18,6 +43,29 @@ export interface ServicePageResult {
 const CREATED_SERVICES_KEY = "qms_created_services";
 const UPDATED_SERVICES_KEY = "qms_updated_services";
 const DELETED_SERVICES_KEY = "qms_deleted_services";
+
+// ==================== API REQUEST ====================
+
+async function apiGet<T>(endpoint: string): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+    },
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+
+    throw new Error(
+      `API ${response.status}: ${errorText || response.statusText}`,
+    );
+  }
+
+  return response.json() as Promise<T>;
+}
+
+// ==================== LOCAL TYPES ====================
 
 export interface ServiceCreateValues {
   serviceCode: string;
@@ -31,6 +79,8 @@ export interface ServiceCreateValues {
 
   imageUrl?: string;
 }
+
+// ==================== LOCAL STORAGE ====================
 
 const getCreatedServices = (): Service[] => {
   try {
@@ -122,16 +172,33 @@ const getAllServices = (): Service[] => {
     .map((service) => updatedMap.get(service.serviceId) ?? service);
 };
 
+// ==================== SERVICE SERVICE ====================
+
 export const serviceService = {
+  // API: Lấy danh sách dịch vụ từ backend
+  getActiveApiServices: async (): Promise<ApiService[]> => {
+    const result = await apiGet<ApiServicePageResult>(
+      "/api/Services/getAllServices?page=1&pageSize=100",
+    );
+
+    if (!result || !Array.isArray(result.items)) {
+      throw new Error("Dữ liệu danh sách dịch vụ không hợp lệ.");
+    }
+
+    return result.items.filter(
+      (service) =>
+        service.status?.toLowerCase() === "active",
+    );
+  },
+
+  // Tạo dịch vụ local
   create: async (values: ServiceCreateValues): Promise<Service> => {
     const createdServices = getCreatedServices();
 
-    // Chuẩn hóa dữ liệu
     const serviceCode = values.serviceCode.trim();
     const serviceName = values.serviceName.trim();
     const description = values.description.trim();
 
-    // Kiểm tra dữ liệu bắt buộc
     if (!serviceCode) {
       throw new Error("Mã dịch vụ không được để trống");
     }
@@ -144,7 +211,6 @@ export const serviceService = {
       throw new Error("Mô tả không được để trống");
     }
 
-    // Kiểm tra trùng mã dịch vụ
     const allServices = getAllServices();
 
     const isDuplicate = allServices.some(
@@ -156,33 +222,27 @@ export const serviceService = {
       throw new Error(`Mã dịch vụ "${serviceCode}" đã tồn tại`);
     }
 
-    // Tạo dịch vụ mới
     const newService: Service = {
       serviceId: crypto.randomUUID(),
-
       serviceCode,
       serviceName,
       description,
-
       status: values.status,
       assignmentMethod: values.assignmentMethod,
-
       schedule: values.schedule,
-
       imageUrl: values.imageUrl,
-
       counterIds: [],
-
       createdAt: new Date().toISOString().slice(0, 10),
     };
 
-    // Lưu dịch vụ
     const nextServices = [...createdServices, newService];
 
     localStorage.setItem(CREATED_SERVICES_KEY, JSON.stringify(nextServices));
 
     return newService;
   },
+
+  // Cập nhật dịch vụ local
   update: async (
     serviceId: string,
     values: ServiceCreateValues,
@@ -256,6 +316,8 @@ export const serviceService = {
 
     return updatedService;
   },
+
+  // Lấy danh sách dịch vụ local
   getList: async (
     params: ServiceListParams = {},
   ): Promise<ServicePageResult> => {
@@ -272,20 +334,15 @@ export const serviceService = {
 
     const allServices = getAllServices();
 
-    // Bước 1: Lọc danh sách
     const filteredServices = allServices.filter((service) => {
-      // Tìm kiếm theo mã hoặc tên dịch vụ
       const matchesKeyword =
         service.serviceCode.toLowerCase().includes(searchValue) ||
         service.serviceName.toLowerCase().includes(searchValue);
 
-      // Lọc trạng thái
       const matchesStatus = status === undefined || service.status === status;
 
-      // Lọc từ ngày
       const matchesFromDate = !fromDate || service.createdAt >= fromDate;
 
-      // Lọc đến ngày
       const matchesToDate = !toDate || service.createdAt <= toDate;
 
       return (
@@ -293,7 +350,6 @@ export const serviceService = {
       );
     });
 
-    // Bước 2: Phân trang sau khi lọc
     const startIndex = (page - 1) * pageSize;
 
     const paginatedServices = filteredServices.slice(
@@ -309,7 +365,7 @@ export const serviceService = {
     };
   },
 
-  // Lấy thông tin chi tiết dịch vụ
+  // Lấy chi tiết dịch vụ local
   getById: async (serviceId: string): Promise<Service | null> => {
     const allServices = getAllServices();
 
@@ -317,8 +373,9 @@ export const serviceService = {
       allServices.find((service) => service.serviceId === serviceId) ?? null
     );
   },
+
+  // Xóa nhiều dịch vụ local
   deleteMany: async (serviceIds: string[]): Promise<number> => {
-    // Loại bỏ ID trùng lặp
     const uniqueIds = Array.from(new Set(serviceIds));
 
     if (uniqueIds.length === 0) {
@@ -329,7 +386,6 @@ export const serviceService = {
       getAllServices().map((service) => service.serviceId),
     );
 
-    // Chỉ xử lý những ID đang tồn tại
     const validIds = uniqueIds.filter((id) => existingIds.has(id));
 
     if (validIds.length === 0) {
@@ -338,7 +394,6 @@ export const serviceService = {
 
     const idsToDelete = new Set(validIds);
 
-    // Xóa dịch vụ do người dùng tạo
     const remainingCreatedServices = getCreatedServices().filter(
       (service) => !idsToDelete.has(service.serviceId),
     );
@@ -348,7 +403,6 @@ export const serviceService = {
       JSON.stringify(remainingCreatedServices),
     );
 
-    // Loại bỏ bản cập nhật của những dịch vụ đã xóa
     const remainingUpdatedServices = getUpdatedServices().filter(
       (service) => !idsToDelete.has(service.serviceId),
     );
@@ -358,7 +412,6 @@ export const serviceService = {
       JSON.stringify(remainingUpdatedServices),
     );
 
-    // Ghi nhớ ID đã xóa để dịch vụ mock không xuất hiện lại
     const deletedIds = new Set([...getDeletedServiceIds(), ...validIds]);
 
     localStorage.setItem(

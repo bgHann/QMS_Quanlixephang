@@ -1,13 +1,13 @@
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ClipboardList } from "lucide-react";
 import {
   Button,
-  Card,
   DatePicker,
   Input,
   Select,
   Tooltip,
+  message,
 } from "antd";
 
 import {
@@ -21,6 +21,7 @@ import type { Dayjs } from "dayjs";
 
 import type { Ticket, TicketFilter } from "../../types/ticket";
 import { ticketService } from "../../api/services/ticketService";
+import type { TicketDashboardStatus } from "../../api/services/ticketService";
 
 import IssueTicketModal from "../../components/tickets/IssueTicketModal";
 import TicketDetailModal from "../../components/tickets/TicketDetailModal";
@@ -30,15 +31,15 @@ import TicketListModal from "../../components/tickets/TicketListModal";
 import styles from "./TicketListPage.module.css";
 
 import StartCart from "../../components/dashboard/topCard/StartCart/StartCart";
+
 const { RangePicker } = DatePicker;
 
-const serviceOptions = [
-  "Khám sản - Phụ Khoa",
-  "Khám tim mạch",
-  "Khám răng hàm mặt",
-  "Khám tai mũi họng",
-  "Khám hô hấp",
-];
+const defaultStatistics: TicketDashboardStatus = {
+  totalIssued: 0,
+  totalWaiting: 0,
+  totalUsed: 0,
+  totalSkipped: 0,
+};
 
 const TicketListPage: React.FC = () => {
   const [filters, setFilters] = useState<TicketFilter>({});
@@ -50,21 +51,49 @@ const TicketListPage: React.FC = () => {
     useState<Ticket | null>(null);
 
   const [detailOpen, setDetailOpen] = useState(false);
-
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // Lấy dữ liệu thống kê
-  const statistics = useMemo(
-    () => ticketService.getStatistics(),
-    [refreshKey]
-  );
+  const [statistics, setStatistics] =
+    useState<TicketDashboardStatus>(defaultStatistics);
 
-  // Làm mới dữ liệu
+  // ==================== API DASHBOARD ====================
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadDashboard = async () => {
+      try {
+        const result = await ticketService.getDashboardStatus();
+
+        if (isMounted) {
+          setStatistics(result);
+        }
+
+        console.log("Dashboard ticket status:", result);
+      } catch (error) {
+        console.error("Lỗi API thống kê:", error);
+
+        if (isMounted) {
+          message.error("Không thể tải thống kê cấp số");
+        }
+      }
+    };
+
+    loadDashboard();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [refreshKey]);
+
+  // ==================== REFRESH ====================
+
   const refresh = () => {
     setRefreshKey((prev) => prev + 1);
   };
 
-  // Lọc theo thời gian
+  // ==================== FILTERS ====================
+
   const handleDateChange = (
     dates: [Dayjs | null, Dayjs | null] | null
   ) => {
@@ -75,7 +104,6 @@ const TicketListPage: React.FC = () => {
     }));
   };
 
-  // Tìm kiếm
   const handleSearch = (keyword: string) => {
     setFilters((prev) => ({
       ...prev,
@@ -83,21 +111,14 @@ const TicketListPage: React.FC = () => {
     }));
   };
 
-  // Lọc theo dịch vụ
-  const handleServiceChange = (serviceName?: string) => {
-    setFilters((prev) => ({
-      ...prev,
-      serviceName,
-    }));
-  };
-
-  // Lọc theo trạng thái
   const handleStatusChange = (status?: string) => {
     setFilters((prev) => ({
       ...prev,
       status: status as TicketFilter["status"],
     }));
   };
+
+  // ==================== RENDER ====================
 
   return (
     <div className={styles.page}>
@@ -117,21 +138,43 @@ const TicketListPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Statistics */}
+      {/* Dashboard Statistics */}
       <div className={styles.statistics}>
-        <StartCart title="Số thứ tự đã cấp" iconRight={ClipboardList}
-          value={statistics.totalIssued} percent={10} colorVariant="blue" />
-        <StartCart title="Số thứ tự đang chờ" iconRight={ClipboardList}
-          value={statistics.waiting} percent={-10} colorVariant="orange" />
-        <StartCart title="Số thứ tự đã sử dụng" iconRight={ClipboardList}
-          value={statistics.inUse} percent={10} colorVariant="green" />
-        <StartCart title="Số thứ tự bỏ qua" iconRight={ClipboardList}
-          value={statistics.skipped} percent={10} colorVariant="purple" />
+        <StartCart
+          title="Số thứ tự đã cấp"
+          iconRight={ClipboardList}
+          value={statistics.totalIssued}
+          percent={10}
+          colorVariant="blue"
+        />
+
+        <StartCart
+          title="Số thứ tự đang chờ"
+          iconRight={ClipboardList}
+          value={statistics.totalWaiting}
+          percent={-10}
+          colorVariant="orange"
+        />
+
+        <StartCart
+          title="Số thứ tự đã sử dụng"
+          iconRight={ClipboardList}
+          value={statistics.totalUsed}
+          percent={10}
+          colorVariant="green"
+        />
+
+        <StartCart
+          title="Số thứ tự bỏ qua"
+          iconRight={ClipboardList}
+          value={statistics.totalSkipped}
+          percent={10}
+          colorVariant="purple"
+        />
       </div>
 
       {/* Filters */}
       <div className={styles.filters}>
-        {/* Tìm kiếm */}
         <div className={styles.filterItem}>
           <div className={styles.filterTitle}>
             Tìm kiếm
@@ -147,24 +190,6 @@ const TicketListPage: React.FC = () => {
           />
         </div>
 
-        {/* Tên dịch vụ */}
-        <div className={styles.filterItem}>
-          <div className={styles.filterTitle}>
-            Tên dịch vụ
-          </div>
-
-          <Select
-            placeholder="Tên dịch vụ"
-            allowClear
-            options={serviceOptions.map((service) => ({
-              label: service,
-              value: service,
-            }))}
-            onChange={handleServiceChange}
-          />
-        </div>
-
-        {/* Trạng thái */}
         <div className={styles.filterItem}>
           <div className={styles.filterTitle}>
             Trạng thái
@@ -174,16 +199,27 @@ const TicketListPage: React.FC = () => {
             placeholder="Trạng thái"
             allowClear
             options={[
-              { label: "Đang chờ", value: "WAITING" },
-              { label: "Đang sử dụng", value: "PROCESSING" },
-              { label: "Đã sử dụng", value: "COMPLETED" },
-              { label: "Bỏ qua", value: "SKIPPED" },
+              {
+                label: "Chờ phân công",
+                value: "WAITING_ASSIGN",
+              },
+              {
+                label: "Chờ tiếp nhận",
+                value: "WAITING_ACCEPT",
+              },
+              {
+                label: "Đã phân công",
+                value: "ASSIGNED",
+              },
+              {
+                label: "Đã tiếp nhận",
+                value: "ACCEPTED",
+              },
             ]}
             onChange={handleStatusChange}
           />
         </div>
 
-        {/* Chọn thời gian */}
         <div className={styles.filterDate}>
           <div className={styles.filterTitle}>
             Chọn thời gian

@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+
+import React, { useEffect, useState } from "react";
+
 import {
   Modal,
   Form,
@@ -6,6 +8,10 @@ import {
   Button,
   message,
 } from "antd";
+
+import { serviceService } from "../../api/services/serviceService";
+import type { ApiService } from "../../api/services/serviceService";
+
 import { ticketService } from "../../api/services/ticketService";
 
 interface Props {
@@ -14,56 +20,91 @@ interface Props {
   onSuccess: () => void;
 }
 
-const services = [
-  "Khám sản - Phụ Khoa",
-  "Khám tim mạch",
-  "Khám răng hàm mặt",
-  "Khám tai mũi họng",
-  "Khám hô hấp",
-];
+interface IssueTicketValues {
+  serviceId: number;
+}
 
 const IssueTicketModal: React.FC<Props> = ({
   open,
   onClose,
   onSuccess,
 }) => {
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<IssueTicketValues>();
+
+  const [services, setServices] = useState<ApiService[]>([]);
+  const [loadingServices, setLoadingServices] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = () => {
-    form.validateFields().then((values) => {
+  // Lấy danh sách dịch vụ từ backend khi mở modal
+  useEffect(() => {
+    if (!open) return;
+
+    const fetchServices = async () => {
       try {
-        setLoading(true);
+        setLoadingServices(true);
 
-        const ticket = ticketService.issueTicket(values.serviceName);
+        const result = await serviceService.getActiveApiServices();
 
-        message.success(
-          `Cấp số thành công: ${ticket.ticketNumber}`
-        );
-
-        form.resetFields();
-        onSuccess();
-        onClose();
+        setServices(result);
       } catch (error) {
         message.error(
           error instanceof Error
             ? error.message
-            : "Không thể cấp số."
+            : "Không thể tải danh sách dịch vụ.",
         );
       } finally {
-        setLoading(false);
+        setLoadingServices(false);
       }
-    });
+    };
+
+    fetchServices();
+  }, [open]);
+
+  // Đóng modal
+  const handleClose = () => {
+    form.resetFields();
+    onClose();
+  };
+
+  // Cấp số
+  const handleSubmit = async (values: IssueTicketValues) => {
+    try {
+      setLoading(true);
+
+      await ticketService.issueTicketApi(values.serviceId);
+
+      const selectedService = services.find(
+        (service) => service.id === values.serviceId,
+      );
+
+      message.success(
+        `Cấp số thành công${selectedService ? `: ${selectedService.serviceName}` : ""}!`,
+      );
+
+      form.resetFields();
+
+      onSuccess();
+      onClose();
+    } catch (error) {
+      message.error(
+        error instanceof Error
+          ? error.message
+          : "Không thể cấp số.",
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <Modal
       title="Cấp số mới"
       open={open}
-      onCancel={onClose}
+      onCancel={handleClose}
       footer={null}
       centered
       width={440}
+      destroyOnClose
     >
       <Form
         form={form}
@@ -71,7 +112,7 @@ const IssueTicketModal: React.FC<Props> = ({
         onFinish={handleSubmit}
       >
         <Form.Item
-          name="serviceName"
+          name="serviceId"
           label="Tên dịch vụ"
           rules={[
             {
@@ -82,10 +123,19 @@ const IssueTicketModal: React.FC<Props> = ({
         >
           <Select
             placeholder="Chọn dịch vụ"
+            loading={loadingServices}
+            disabled={loadingServices || loading}
+            showSearch
+            optionFilterProp="label"
             options={services.map((service) => ({
-              label: service,
-              value: service,
+              label: service.serviceName,
+              value: service.id,
             }))}
+            notFoundContent={
+              loadingServices
+                ? "Đang tải dịch vụ..."
+                : "Không có dịch vụ đang hoạt động"
+            }
           />
         </Form.Item>
 
@@ -96,12 +146,18 @@ const IssueTicketModal: React.FC<Props> = ({
             gap: 8,
           }}
         >
-          <Button onClick={onClose}>Hủy</Button>
+          <Button
+            onClick={handleClose}
+            disabled={loading}
+          >
+            Hủy
+          </Button>
 
           <Button
             type="primary"
+            htmlType="submit"
             loading={loading}
-            onClick={handleSubmit}
+            disabled={loadingServices || services.length === 0}
             style={{
               background: "#ff7900",
               borderColor: "#ff7900",

@@ -1,11 +1,13 @@
 
 import React, { useEffect, useState } from "react";
-import { Button, Select, Table } from "antd";
+import { Button, Select, Table, Tag, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 
-import type { Ticket, TicketFilter } from "../../types/ticket";
-import { ticketService } from "../../api/services/ticketService";
-import StatusTag from "../common/StatusTag";
+import type { TicketFilter } from "../../types/ticket";
+import {
+  ticketService,
+} from "../../api/services/ticketService";
+import type { ApiTicket } from "../../api/services/ticketService";
 
 import styles from "./TicketList.module.css";
 
@@ -15,105 +17,194 @@ interface TicketListModalProps {
   pageSize?: number;
 }
 
+// ==================== STATUS ====================
+
+const getStatusInfo = (status: string) => {
+  switch (status) {
+    case "WAITING_ASSIGN":
+      return {
+        label: "Chờ phân công",
+        color: "orange",
+      };
+
+    case "WAITING_ACCEPT":
+      return {
+        label: "Chờ tiếp nhận",
+        color: "gold",
+      };
+
+    case "ASSIGNED":
+      return {
+        label: "Đã phân công",
+        color: "blue",
+      };
+
+    case "ACCEPTED":
+      return {
+        label: "Đã tiếp nhận",
+        color: "green",
+      };
+
+    default:
+      return {
+        label: status,
+        color: "default",
+      };
+  }
+};
+
+// ==================== COMPONENT ====================
+
 const TicketListModal: React.FC<TicketListModalProps> = ({
   filters,
   refreshKey,
   pageSize: initialPageSize = 10,
 }) => {
+  const [tickets, setTickets] = useState<ApiTicket[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
 
-  // Đồng bộ pageSize khi cha thay đổi
+  // ==================== PAGE SIZE ====================
+
   useEffect(() => {
     setPageSize(initialPageSize);
     setPage(1);
   }, [initialPageSize]);
 
-  // Đưa về trang đầu khi bộ lọc hoặc dữ liệu thay đổi
+  // ==================== RESET PAGE ====================
+
   useEffect(() => {
     setPage(1);
-  }, [filters, refreshKey]);
+  }, [
+    filters.keyword,
+    filters.status,
+    filters.startDate,
+    filters.endDate,
+    refreshKey,
+  ]);
 
-  // Lấy dữ liệu trực tiếp từ ticketService
-  const tickets = ticketService.search(filters);
+  // ==================== LOAD API ====================
 
-  // Tính tổng số trang
-  const totalPages = Math.max(
-    1,
-    Math.ceil(tickets.length / pageSize)
-  );
+  useEffect(() => {
+    let isMounted = true;
 
-  // Lấy dữ liệu theo trang
-  const start = (page - 1) * pageSize;
-  const pagedTickets = tickets.slice(start, start + pageSize);
+    const loadTickets = async () => {
+      try {
+        setLoading(true);
 
-  // Các cột của bảng
-  const columns: ColumnsType<Ticket> = [
+        const result = await ticketService.getFilteredTickets(
+          filters,
+          page,
+          pageSize
+        );
+
+        if (!isMounted) return;
+
+        setTickets(result.items || []);
+        setTotal(result.total || 0);
+
+        console.log("API danh sách cấp số:", result);
+      } catch (error) {
+        console.error("Lỗi lấy danh sách cấp số:", error);
+
+        if (isMounted) {
+          setTickets([]);
+          setTotal(0);
+          message.error("Không thể tải danh sách cấp số");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadTickets();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [
+    page,
+    pageSize,
+    filters.keyword,
+    filters.status,
+    filters.startDate,
+    filters.endDate,
+    refreshKey,
+  ]);
+
+  // ==================== TABLE COLUMNS ====================
+
+  const columns: ColumnsType<ApiTicket> = [
     {
       title: "Số thứ tự",
-      dataIndex: "ticketNumber",
-      key: "ticketNumber",
-      width: 100,
+      dataIndex: "number",
+      key: "number",
+      width: 120,
     },
     {
       title: "Tên dịch vụ",
       dataIndex: "serviceName",
       key: "serviceName",
-      width: 190,
+      width: 220,
     },
     {
       title: "Thời gian cấp",
-      dataIndex: "issueTime",
-      key: "issueTime",
-      width: 145,
-    },
-    {
-      title: "Thời gian sử dụng",
-      dataIndex: "useTime",
-      key: "useTime",
-      width: 145,
+      dataIndex: "issuedAt",
+      key: "issuedAt",
+      width: 200,
     },
     {
       title: "Trạng thái",
       dataIndex: "status",
       key: "status",
-      width: 125,
-      render: (status) => <StatusTag status={status} />,
-    },
-    {
-      title: "Người thực hiện",
-      dataIndex: "staffName",
-      key: "staffName",
-      width: 140,
-    },
-    {
-      title: "Quầy dịch vụ",
-      dataIndex: "counterName",
-      key: "counterName",
-      width: 120,
+      width: 160,
+      render: (status: string) => {
+        const statusInfo = getStatusInfo(status);
+
+        return (
+          <Tag color={statusInfo.color}>
+            {statusInfo.label}
+          </Tag>
+        );
+      },
     },
   ];
 
+  // ==================== PAGINATION ====================
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(total / pageSize)
+  );
+
+  // ==================== RENDER ====================
+
   return (
     <div className={styles.tableWrapper}>
-      {/* Table danh sách cấp số */}
       <div className={styles.tableContainer}>
-        <Table<Ticket>
+        <Table<ApiTicket>
           columns={columns}
-          dataSource={pagedTickets}
+          dataSource={tickets}
           rowKey="id"
+          loading={loading}
           size="small"
           pagination={false}
-          scroll={{ x: 1100 }}
+          scroll={{ x: 700 }}
           rowClassName={(record) =>
-            record.status === "PROCESSING"
+            record.status === "ASSIGNED"
               ? styles.highlightRow
               : ""
           }
+          locale={{
+            emptyText: "Không có dữ liệu cấp số",
+          }}
         />
       </div>
 
-      {/* Footer và phân trang */}
       <div className={styles.tableFooter}>
         <div className={styles.pageSize}>
           <span>Đang hiển thị</span>
@@ -138,7 +229,7 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
 
         <div className={styles.pagination}>
           <Button
-            disabled={page === 1}
+            disabled={page <= 1 || loading}
             onClick={() => setPage((prev) => prev - 1)}
           >
             ‹ Trước
@@ -149,7 +240,7 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
           </span>
 
           <Button
-            disabled={page >= totalPages}
+            disabled={page >= totalPages || loading}
             onClick={() => setPage((prev) => prev + 1)}
           >
             Sau ›
