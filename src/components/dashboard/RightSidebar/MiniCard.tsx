@@ -19,7 +19,7 @@ const MiniCard = ({
 }: MiniCardProps) => {
   return (
     <div className={styles.card}>
-      {/* Cột trái: Số lượng tổng + Icon + Tên */}
+      {/* cột trái: Số lượng tổng + Icon + Tên */}
       <div className={styles.leftCol}>
         <span className={styles.totalNumber}>
           {total.toLocaleString("vi-VN")}
@@ -30,7 +30,7 @@ const MiniCard = ({
         </div>
       </div>
 
-      {/* Đường vạch phân cách mờ */}
+      {/* đường vạch phân cách mờ */}
       <div className={styles.divider} />
 
       {/* cột phải danh sách trạng thái kèm số lượng */}
