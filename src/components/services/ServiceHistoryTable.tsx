@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { DatePicker, Input, Select, Table } from "antd";
+import { DatePicker, Input, Select, Table, message } from "antd";
 import type { TableColumnsType } from "antd";
 
 import { Search } from "lucide-react";
 
 import PaginationBar from "../common/PaginationBar";
-
-import { serviceHistoryMock } from "../../mock/serviceHistory.mock";
+import { serviceService } from "../../api/services/serviceService";
 
 import {
   SERVICE_HISTORY_STATUS,
@@ -47,47 +46,54 @@ export default function ServiceHistoryTable({
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [filteredHistory, setFilteredHistory] = useState<ServiceHistory[]>([]);
-  const [paginatedHistory, setPaginatedHistory] = useState<ServiceHistory[]>(
-    [],
-  );
+  const [historyItems, setHistoryItems] = useState<ServiceHistory[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
 
-  /* ===== LỌC LỊCH SỬ DỊCH VỤ ===== */
+  /* ===== LẤY LỊCH SỬ DỊCH VỤ TỪ API ===== */
   useEffect(() => {
-    const filtered = serviceHistoryMock.filter((item) => {
-      const matchesService = item.serviceId === serviceId;
+    if (!serviceId) return;
+    let active = true;
 
-      const matchesSearch = item.ticketNumber
-        .toLowerCase()
-        .includes(searchText.trim().toLowerCase());
+    const timer = window.setTimeout(() => {
+      const fetchHistory = async () => {
+        setLoading(true);
+        try {
+          const res = await serviceService.getHistory(serviceId, {
+            page,
+            pageSize,
+            keyword: searchText,
+            status: statusFilter,
+            fromDate,
+            toDate,
+          });
+          if (active) {
+            setHistoryItems(res.items);
+            setTotal(res.total);
+          }
+        } catch (error) {
+          if (active) {
+            message.error(
+              error instanceof Error
+                ? error.message
+                : "Không thể tải lịch sử sử dụng dịch vụ",
+            );
+          }
+        } finally {
+          if (active) {
+            setLoading(false);
+          }
+        }
+      };
 
-      const matchesStatus = !statusFilter || item.status === statusFilter;
+      void fetchHistory();
+    }, 250);
 
-      const itemDate = item.usedAt.slice(0, 10);
-
-      const matchesFromDate = !fromDate || itemDate >= fromDate;
-      const matchesToDate = !toDate || itemDate <= toDate;
-
-      return (
-        matchesService &&
-        matchesSearch &&
-        matchesStatus &&
-        matchesFromDate &&
-        matchesToDate
-      );
-    });
-
-    setFilteredHistory(filtered);
-  }, [serviceId, searchText, statusFilter, fromDate, toDate]);
-
-  /* ===== PHÂN TRANG LỊCH SỬ ===== */
-  useEffect(() => {
-    const start = (page - 1) * pageSize;
-
-    const paginated = filteredHistory.slice(start, start + pageSize);
-
-    setPaginatedHistory(paginated);
-  }, [filteredHistory, page, pageSize]);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [serviceId, page, pageSize, searchText, statusFilter, fromDate, toDate]);
 
   const columns: TableColumnsType<ServiceHistory> = [
     {
@@ -129,10 +135,14 @@ export default function ServiceHistoryTable({
       width: 170,
 
       render: (value: string) => {
-        const date = new Date(value);
+        if (!value) return "-";
+        const normalized = value.includes("T")
+          ? value
+          : value.replace(" ", "T");
+        const date = new Date(normalized);
 
         return Number.isNaN(date.getTime())
-          ? "-"
+          ? value
           : date.toLocaleDateString("vi-VN");
       },
     },
@@ -222,7 +232,8 @@ export default function ServiceHistoryTable({
         <Table<ServiceHistory>
           rowKey="id"
           columns={columns}
-          dataSource={paginatedHistory}
+          dataSource={historyItems}
+          loading={loading}
           pagination={false}
           scroll={{ x: 800 }}
           locale={{ emptyText: "Chưa có lịch sử sử dụng dịch vụ" }}
@@ -233,7 +244,7 @@ export default function ServiceHistoryTable({
       <PaginationBar
         page={page}
         pageSize={pageSize}
-        total={filteredHistory.length}
+        total={total}
         onPageChange={setPage}
         onPageSizeChange={(size) => {
           setPageSize(size);

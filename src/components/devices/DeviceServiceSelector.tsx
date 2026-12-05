@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { deviceServiceNamesMock } from "../../mock/devices.mock";
+import { useEffect, useMemo, useState } from "react";
+import { serviceService } from "../../api/services/serviceService";
 import styles from "./DeviceServiceSelector.module.css";
 import { Menu } from "lucide-react";
 
@@ -17,19 +17,52 @@ export default function DeviceServiceSelector({
   value = [],
   onChange,
 }: DeviceServiceSelectorProps) {
-  // Chuyển dữ liệu mock thành danh sách dịch vụ
-  const services = useMemo<ServiceOption[]>(() => {
-    return Object.entries(deviceServiceNamesMock).map(([id, name]) => ({
-      id,
-      name,
-    }));
+  const [services, setServices] = useState<ServiceOption[]>([]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadServices = async () => {
+      try {
+        const res = await serviceService.getList({ page: 1, pageSize: 1000 });
+        if (!active) return;
+        setServices(
+          res.items.map((svc) => ({
+            id: svc.serviceCode || svc.serviceId,
+            name: svc.serviceName,
+          })),
+        );
+      } catch {
+        if (active) {
+          setServices([]);
+        }
+      }
+    };
+
+    void loadServices();
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  // Backend Device/getAll returns service names while Create/Update expect serviceCode
+  const normalizedValue = useMemo(() => {
+    return value.map((entry) => {
+      const matched = services.find(
+        (s) =>
+          s.id.toLowerCase() === entry.toLowerCase() ||
+          s.name.toLowerCase() === entry.toLowerCase(),
+      );
+      return matched ? matched.id : entry;
+    });
+  }, [value, services]);
 
   return (
     <div className={styles.container}>
       <div className={styles.availableServices}>
         {services.map((service) => {
-          const isSelected = value.includes(service.id);
+          const isSelected = normalizedValue.includes(service.id);
 
           return (
             <div
@@ -43,7 +76,7 @@ export default function DeviceServiceSelector({
               draggable
               onClick={() => {
                 if (!isSelected) {
-                  onChange?.([...value, service.id]);
+                  onChange?.([...normalizedValue, service.id]);
                 }
               }}
               onKeyDown={(event) => {
@@ -51,7 +84,7 @@ export default function DeviceServiceSelector({
                   event.preventDefault();
 
                   if (!isSelected) {
-                    onChange?.([...value, service.id]);
+                    onChange?.([...normalizedValue, service.id]);
                   }
                 }
               }}
@@ -76,7 +109,7 @@ export default function DeviceServiceSelector({
         }}
       >
         {Array.from({ length: 16 }, (_, index) => {
-          const serviceId = value[index];
+          const serviceId = normalizedValue[index];
 
           const service = services.find((item) => item.id === serviceId);
 
@@ -95,12 +128,11 @@ export default function DeviceServiceSelector({
                   (item) => item.id === droppedId,
                 );
 
-                if (!serviceExists || value.includes(droppedId)) {
+                if (!serviceExists || normalizedValue.includes(droppedId)) {
                   return;
                 }
 
-                // Tạm thời thêm dịch vụ vào danh sách đã chọn
-                onChange?.([...value, droppedId]);
+                onChange?.([...normalizedValue, droppedId]);
               }}
             >
               {service ? (
@@ -113,7 +145,9 @@ export default function DeviceServiceSelector({
                     className={styles.removeButton}
                     aria-label={`Xóa dịch vụ ${service.name}`}
                     onClick={() => {
-                      onChange?.(value.filter((id) => id !== service.id));
+                      onChange?.(
+                        normalizedValue.filter((id) => id !== service.id),
+                      );
                     }}
                   >
                     ×

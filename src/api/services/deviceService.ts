@@ -1,17 +1,30 @@
+import axios from "axios";
+import {
+  apiClient,
+  computeTotalItems,
+  extractApiErrorMessage,
+  getUnitIdFromToken,
+} from "../apiClient";
+import {
+  CONNECTION_STATUS,
+  DEVICE_AVAILABILITY,
+  DEVICE_TYPE,
+} from "../../constants/enums";
+import type {
+  ConnectionStatus,
+  DeviceAvailability,
+  DeviceType,
+} from "../../constants/enums";
 import type { Device, DeviceListParams } from "../../types/device";
-
 import type { PageResult } from "../../types/common";
-import { devicesMock, deviceServiceNamesMock } from "../../mock/devices.mock";
+import { serviceService } from "./serviceService";
 
-const DELETED_DEVICES_KEY = "qms_deleted_device_ids";
-const UPDATED_DEVICES_KEY = "qms_updated_devices";
-const CREATED_DEVICES_KEY = "qms_created_devices";
-
-type DeviceUpdate = Pick<
+export type DeviceUpdate = Pick<
   Device,
   "deviceName" | "deviceType" | "availability" | "serviceIds" | "description"
 >;
-type DeviceCreate = Pick<
+
+export type DeviceCreate = Pick<
   Device,
   | "deviceCode"
   | "deviceName"
@@ -23,130 +36,212 @@ type DeviceCreate = Pick<
   templateId?: string;
 };
 
-type UpdatedDevices = Record<string, DeviceUpdate>;
+interface ApiDeviceListItem {
+  deviceId?: number | string;
+  deviceCode?: string | null;
+  deviceName?: string | null;
+  deviceType?: string | null;
+  availability?: string | null;
+  connectionStatus?: string | null;
+  ipAddress?: string | null;
+  volume?: number | null;
+  showQueue?: boolean | null;
+  kioskTemplateId?: string | null;
+  serviceIds?: string[] | null;
+  counterIds?: string[] | null;
+  description?: string | null;
+}
 
-const getDeletedDeviceIds = (): string[] => {
+interface ApiDeviceDetail {
+  deviceId?: number | string;
+  deviceCode?: string | null;
+  deviceName?: string | null;
+  deviceType?: string | null;
+  password?: string | null;
+  availability?: string | null;
+  connectionStatus?: string | null;
+  ipAddress?: string | null;
+  volume?: number | null;
+  showQueue?: boolean | null;
+  kioskTemplateId?: string | null;
+  serviceIds?: string[] | null;
+  counterIds?: string[] | null;
+  description?: string | null;
+}
+
+interface ApiDeviceListResponse {
+  items?: ApiDeviceListItem[];
+  page?: number;
+  pageSize?: number;
+  total?: number;
+}
+
+const normalizeDeviceType = (raw?: string | null): DeviceType => {
+  const value = (raw ?? "").trim().toUpperCase();
+  if (value === "KIOSK") return DEVICE_TYPE.KIOSK;
+  if (value === "DISPLAY" || value === "MAIN_DISPLAY") {
+    return DEVICE_TYPE.MAIN_DISPLAY;
+  }
+  if (value === "COUNTER_DISPLAY") return DEVICE_TYPE.COUNTER_DISPLAY;
+  if (value === "RATING_DEVICE") return DEVICE_TYPE.RATING_DEVICE;
+  return (raw?.trim() as DeviceType) || DEVICE_TYPE.KIOSK;
+};
+
+const normalizeAvailability = (raw?: string | null): DeviceAvailability => {
+  const value = (raw ?? "").trim().toUpperCase();
+  if (value === "INACTIVE" || value === "UNAVAILABLE") {
+    return DEVICE_AVAILABILITY.UNAVAILABLE;
+  }
+  return DEVICE_AVAILABILITY.AVAILABLE;
+};
+
+const normalizeConnectionStatus = (raw?: string | null): ConnectionStatus => {
+  const value = (raw ?? "").trim().toUpperCase();
+  if (value === "CONNECTED") {
+    return CONNECTION_STATUS.CONNECTED;
+  }
+  return CONNECTION_STATUS.DISCONNECTED;
+};
+
+const mapApiDevice = (
+  item: ApiDeviceListItem,
+  detail?: ApiDeviceDetail | null,
+): Device => {
+  const mergedServiceIds =
+    Array.isArray(item.serviceIds) && item.serviceIds.length > 0
+      ? item.serviceIds.map(String)
+      : Array.isArray(detail?.serviceIds)
+        ? detail?.serviceIds.map(String) ?? []
+        : [];
+
+  return {
+    deviceId: String(item.deviceId ?? detail?.deviceId ?? ""),
+    deviceCode: item.deviceCode ?? detail?.deviceCode ?? "",
+    deviceName: item.deviceName ?? detail?.deviceName ?? "",
+    deviceType: normalizeDeviceType(item.deviceType ?? detail?.deviceType),
+    availability: normalizeAvailability(
+      item.availability ?? detail?.availability,
+    ),
+    connectionStatus: normalizeConnectionStatus(
+      detail?.connectionStatus ?? item.connectionStatus,
+    ),
+    ipAddress: detail?.ipAddress ?? item.ipAddress ?? undefined,
+    password: detail?.password ?? undefined,
+    volume: Number(detail?.volume ?? item.volume ?? 0),
+    showQueue: Boolean(item.showQueue ?? detail?.showQueue ?? false),
+    kioskTemplateId:
+      item.kioskTemplateId ?? detail?.kioskTemplateId ?? undefined,
+    serviceIds: mergedServiceIds,
+    counterIds: Array.isArray(item.counterIds)
+      ? item.counterIds.map(String)
+      : [],
+    description: item.description ?? detail?.description ?? undefined,
+  };
+};
+
+/**
+ * Resolves any mix of service codes, IDs, or names into backend `serviceCode`s
+ * because CreateDevice/UpdateDevice match against `Service.ServiceId` (e.g. "SRV001")
+ * while `Device/getAll` returns `Service.ServiceName` (e.g. "Khám Bệnh").
+ */
+const resolveServiceCodes = async (values: string[]): Promise<string[]> => {
+  if (values.length === 0) return [];
   try {
-    const stored = localStorage.getItem(DELETED_DEVICES_KEY);
-
-    if (!stored) return [];
-
-    const parsed: unknown = JSON.parse(stored);
-
-    return Array.isArray(parsed)
-      ? parsed.filter((id): id is string => typeof id === "string")
-      : [];
+    const res = await serviceService.getList({ page: 1, pageSize: 1000 });
+    return values.map((entry) => {
+      const trimmed = entry.trim();
+      const matched = res.items.find(
+        (svc) =>
+          svc.serviceCode.toLowerCase() === trimmed.toLowerCase() ||
+          svc.serviceName.toLowerCase() === trimmed.toLowerCase() ||
+          svc.serviceId === trimmed,
+      );
+      return matched ? matched.serviceCode : trimmed;
+    });
   } catch {
-    return [];
+    return values;
   }
 };
-const getUpdatedDevices = (): UpdatedDevices => {
-  try {
-    const stored = localStorage.getItem(UPDATED_DEVICES_KEY);
 
-    if (!stored) {
-      return {};
-    }
-
-    const parsed: unknown = JSON.parse(stored);
-
-    if (
-      typeof parsed !== "object" ||
-      parsed === null ||
-      Array.isArray(parsed)
-    ) {
-      return {};
-    }
-
-    return parsed as UpdatedDevices;
-  } catch {
-    return {};
-  }
-};
-const getCreatedDevices = (): Device[] => {
-  try {
-    const stored = localStorage.getItem(CREATED_DEVICES_KEY);
-
-    if (!stored) {
-      return [];
-    }
-
-    const parsed: unknown = JSON.parse(stored);
-
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    return parsed.filter(
-      (device): device is Device =>
-        typeof device === "object" &&
-        device !== null &&
-        typeof device.deviceId === "string" &&
-        typeof device.deviceCode === "string" &&
-        typeof device.deviceName === "string" &&
-        Array.isArray(device.serviceIds),
-    );
-  } catch {
-    return [];
-  }
-};
 export const deviceService = {
   create: async (values: DeviceCreate): Promise<Device> => {
-    const createdDevices = getCreatedDevices();
-
     const deviceCode = values.deviceCode.trim();
-    const normalizedCode = deviceCode.toLowerCase();
+    const deviceName = values.deviceName.trim();
 
     if (!deviceCode) {
       throw new Error("Mã thiết bị không được để trống");
     }
-
-    if (!values.deviceName.trim()) {
+    if (!deviceName) {
       throw new Error("Tên thiết bị không được để trống");
     }
-
     if (values.serviceIds.length === 0) {
       throw new Error("Vui lòng chọn ít nhất một dịch vụ");
     }
 
-    // Kiểm tra trùng mã trong dữ liệu mock và thiết bị đã thêm
-    const existingDevices = [...devicesMock, ...createdDevices];
+    try {
+      const unitId = getUnitIdFromToken();
+      const resolvedServiceCodes = await resolveServiceCodes(values.serviceIds);
 
-    const isDuplicate = existingDevices.some(
-      (device) => device.deviceCode.trim().toLowerCase() === normalizedCode,
-    );
+      await apiClient.post(
+        "/api/Device/create",
+        {
+          deviceCode,
+          deviceName,
+          deviceType: values.deviceType,
+          availability: values.availability,
+          serviceIds: resolvedServiceCodes,
+          description: values.description?.trim() ?? "",
+          templateId: values.templateId ?? "",
+        },
+        { params: { unitId } },
+      );
 
-    if (isDuplicate) {
-      throw new Error(`Mã thiết bị "${deviceCode}" đã tồn tại`);
+      // Re-fetch to obtain the generated numeric deviceId and full server record
+      const listRes = await apiClient.get<ApiDeviceListResponse>(
+        "/api/Device/getAll",
+        {
+          params: {
+            page: 1,
+            pageSize: 20,
+            keyword: deviceCode,
+          },
+        },
+      );
+
+      const created = listRes.data?.items?.find(
+        (d) =>
+          (d.deviceCode ?? "").trim().toLowerCase() ===
+          deviceCode.toLowerCase(),
+      );
+
+      if (created) {
+        return mapApiDevice(created);
+      }
+
+      return {
+        deviceId: "",
+        deviceCode,
+        deviceName,
+        deviceType: values.deviceType,
+        availability: values.availability,
+        connectionStatus: CONNECTION_STATUS.DISCONNECTED,
+        volume: 50,
+        showQueue: false,
+        kioskTemplateId: values.templateId,
+        serviceIds: resolvedServiceCodes,
+        counterIds: [],
+        description: values.description?.trim(),
+      };
+    } catch (error) {
+      throw new Error(
+        extractApiErrorMessage(
+          error,
+          "Không thể thêm thiết bị. Vui lòng thử lại.",
+        ),
+      );
     }
-
-    const newDevice: Device = {
-      deviceId: crypto.randomUUID(),
-
-      deviceCode,
-      deviceName: values.deviceName.trim(),
-      deviceType: values.deviceType,
-      availability: values.availability,
-
-      connectionStatus: "DISCONNECTED",
-
-      volume: 50,
-      showQueue: false,
-
-      serviceIds: [...values.serviceIds],
-      counterIds: [],
-
-      description: values.description?.trim(),
-      kioskTemplateId: values.templateId,
-    };
-
-    // Lưu thiết bị vừa tạo
-    const nextDevices = [...createdDevices, newDevice];
-
-    localStorage.setItem(CREATED_DEVICES_KEY, JSON.stringify(nextDevices));
-
-    return newDevice;
   },
+
   getList: async (
     params: DeviceListParams = {},
   ): Promise<PageResult<Device>> => {
@@ -158,160 +253,230 @@ export const deviceService = {
       connectionStatus,
     } = params;
 
-    const searchValue = keyword.trim().toLowerCase();
+    const searchValue = keyword.trim();
 
-    const deletedDeviceIds = new Set(getDeletedDeviceIds());
+    try {
+      // Backend stores mixed casing ("Active"/"AVAILABLE", "Connected"/"CONNECTED")
+      // so when status filters are active, fetch full filtered-by-keyword list and filter normalized statuses
+      if (availability !== undefined || connectionStatus !== undefined) {
+        const res = await apiClient.get<ApiDeviceListResponse>(
+          "/api/Device/getAll",
+          {
+            params: {
+              page: 1,
+              pageSize: 1000,
+              keyword: searchValue || undefined,
+            },
+          },
+        );
 
-    const updatedDevices = getUpdatedDevices();
+        const allItems = (
+          Array.isArray(res.data?.items) ? res.data.items : []
+        ).map((item) => mapApiDevice(item));
 
-    // Lấy danh sách thiết bị được thêm mới
-    const createdDevices = getCreatedDevices();
+        const filtered = allItems.filter((device) => {
+          const matchesAvailability =
+            availability === undefined || device.availability === availability;
+          const matchesConnection =
+            connectionStatus === undefined ||
+            device.connectionStatus === connectionStatus;
+          return matchesAvailability && matchesConnection;
+        });
 
-    // Kết hợp thiết bị mock và thiết bị mới
-    const allDevices = [...createdDevices, ...devicesMock];
+        const startIndex = (page - 1) * pageSize;
+        const paginated = filtered.slice(startIndex, startIndex + pageSize);
 
-    // Áp dụng những thay đổi đã lưu
-    const currentDevices = allDevices.map((device) => ({
-      ...device,
-      ...(updatedDevices[device.deviceId] ?? {}),
-    }));
-
-    // Lọc danh sách thiết bị
-    const filteredDevices = currentDevices.filter((device) => {
-      // Bỏ qua thiết bị đã bị xóa
-      if (deletedDeviceIds.has(device.deviceId)) {
-        return false;
+        return {
+          items: paginated,
+          page,
+          pageSize,
+          total: filtered.length,
+        };
       }
-      const matchesKeyword =
-        device.deviceCode.toLowerCase().includes(searchValue) ||
-        device.deviceName.toLowerCase().includes(searchValue);
 
-      const matchesAvailability =
-        availability === undefined || device.availability === availability;
+      const res = await apiClient.get<ApiDeviceListResponse>(
+        "/api/Device/getAll",
+        {
+          params: {
+            page,
+            pageSize,
+            keyword: searchValue || undefined,
+          },
+        },
+      );
 
-      const matchesConnection =
-        connectionStatus === undefined ||
-        device.connectionStatus === connectionStatus;
+      const rawItems = Array.isArray(res.data?.items) ? res.data.items : [];
+      const items = rawItems.map((item) => mapApiDevice(item));
+      const totalPages = Number(res.data?.total ?? 0);
 
-      return matchesKeyword && matchesAvailability && matchesConnection;
-    });
-
-    // Phân trang sau khi lọc
-    const startIndex = (page - 1) * pageSize;
-    const endIndex = startIndex + pageSize;
-
-    const paginatedDevices = filteredDevices.slice(startIndex, endIndex);
-
-    return {
-      items: paginatedDevices,
-      page,
-      pageSize,
-      total: filteredDevices.length,
-    };
+      return {
+        items,
+        page: Number(res.data?.page ?? page),
+        pageSize: Number(res.data?.pageSize ?? pageSize),
+        total: computeTotalItems(totalPages, page, pageSize, items.length),
+      };
+    } catch (error) {
+      throw new Error(
+        extractApiErrorMessage(error, "Không thể tải danh sách thiết bị"),
+      );
+    }
   },
-  // Lấy thông tin chi tiết một thiết bị theo ID
+
   getById: async (deviceId: string): Promise<Device | null> => {
-    const deletedDeviceIds = getDeletedDeviceIds();
+    if (!deviceId) return null;
 
-    // Không trả về thiết bị đã bị xóa
-    if (deletedDeviceIds.includes(deviceId)) {
-      return null;
+    try {
+      const [detailResult, listResult] = await Promise.allSettled([
+        apiClient.get<ApiDeviceDetail>(
+          `/api/Device/get/${encodeURIComponent(deviceId)}`,
+        ),
+        apiClient.get<ApiDeviceListResponse>("/api/Device/getAll", {
+          params: { page: 1, pageSize: 1000 },
+        }),
+      ]);
+
+      const detail =
+        detailResult.status === "fulfilled" ? detailResult.value.data : null;
+
+      const listItem =
+        listResult.status === "fulfilled"
+          ? listResult.value.data?.items?.find(
+              (item) => String(item.deviceId) === String(deviceId),
+            )
+          : undefined;
+
+      if (!detail && !listItem) {
+        return null;
+      }
+
+      return mapApiDevice(
+        listItem ?? {
+          deviceId,
+          deviceCode: detail?.deviceCode,
+          deviceName: detail?.deviceName,
+          deviceType: detail?.deviceType,
+          availability: detail?.availability,
+          connectionStatus: detail?.connectionStatus,
+          ipAddress: detail?.ipAddress,
+          volume: detail?.volume,
+          serviceIds: detail?.serviceIds,
+          description: detail?.description,
+        },
+        detail,
+      );
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        return null;
+      }
+      throw new Error(
+        extractApiErrorMessage(error, "Không thể tải thông tin thiết bị"),
+      );
     }
-
-    const createdDevices = getCreatedDevices();
-
-    const allDevices = [...devicesMock, ...createdDevices];
-
-    const originalDevice = allDevices.find(
-      (item) => item.deviceId === deviceId,
-    );
-    if (!originalDevice) {
-      return null;
-    }
-
-    // Lấy dữ liệu đã chỉnh sửa
-    const updatedDevices = getUpdatedDevices();
-
-    const updatedValues = updatedDevices[deviceId];
-
-    return {
-      ...originalDevice,
-      ...(updatedValues ?? {}),
-    };
   },
 
   updateById: async (
     deviceId: string,
     values: DeviceUpdate,
   ): Promise<Device | null> => {
-    // Tìm thiết bị gốc
-    const allDevices = [...devicesMock, ...getCreatedDevices()];
+    try {
+      const resolvedServiceCodes = await resolveServiceCodes(values.serviceIds);
 
-    const originalDevice = allDevices.find(
-      (item) => item.deviceId === deviceId,
-    );
+      await apiClient.put(`/api/Device/update/${encodeURIComponent(deviceId)}`, {
+        deviceName: values.deviceName.trim(),
+        deviceType: values.deviceType,
+        availability: values.availability,
+        serviceIds: resolvedServiceCodes,
+        description: values.description?.trim() ?? "",
+      });
 
-    if (!originalDevice) {
-      return null;
+      return await deviceService.getById(deviceId);
+    } catch (error) {
+      throw new Error(
+        extractApiErrorMessage(
+          error,
+          "Có lỗi xảy ra khi cập nhật thiết bị",
+        ),
+      );
     }
-
-    // Không cho cập nhật thiết bị đã xóa
-    const deletedIds = getDeletedDeviceIds();
-
-    if (deletedIds.includes(deviceId)) {
-      return null;
-    }
-
-    // Đọc các thay đổi đã lưu trước đó
-    const updatedDevices = getUpdatedDevices();
-
-    // Cập nhật thông tin thiết bị
-    const updatedValues: DeviceUpdate = {
-      deviceName: values.deviceName,
-      deviceType: values.deviceType,
-      availability: values.availability,
-      serviceIds: [...values.serviceIds],
-      description: values.description,
-    };
-
-    // Lưu theo deviceId
-    updatedDevices[deviceId] = updatedValues;
-
-    localStorage.setItem(UPDATED_DEVICES_KEY, JSON.stringify(updatedDevices));
-
-    // Trả về thiết bị với thông tin mới
-    return {
-      ...originalDevice,
-      ...updatedValues,
-    };
   },
 
-  getServiceNames: (serviceIds: string[]): string[] => {
-    return serviceIds.map((serviceId) => {
-      return deviceServiceNamesMock[serviceId] ?? serviceId;
-    });
-  },
   deleteById: async (deviceId: string): Promise<boolean> => {
-    const allDevices = [...devicesMock, ...getCreatedDevices()];
+    const deletedCount = await deviceService.deleteMany([deviceId]);
+    return deletedCount > 0;
+  },
 
-    const deviceExists = allDevices.some(
-      (device) => device.deviceId === deviceId,
+  deleteMany: async (deviceIds: string[]): Promise<number> => {
+    const numericIds = Array.from(
+      new Set(
+        deviceIds
+          .map((id) => Number(id))
+          .filter((id) => Number.isInteger(id) && id > 0),
+      ),
     );
 
-    if (!deviceExists) {
-      return false;
+    if (numericIds.length === 0) {
+      return 0;
     }
 
-    const deletedIds = getDeletedDeviceIds();
+    try {
+      await apiClient.delete("/api/Device/delete", {
+        data: { deviceIds: numericIds },
+      });
+      return numericIds.length;
+    } catch (error) {
+      throw new Error(
+        extractApiErrorMessage(error, "Không thể xóa thiết bị"),
+      );
+    }
+  },
 
-    if (deletedIds.includes(deviceId)) {
-      return false;
+  updateVolume: async (deviceIds: string[], volume: number): Promise<void> => {
+    const numericIds = Array.from(
+      new Set(
+        deviceIds
+          .map((id) => Number(id))
+          .filter((id) => Number.isInteger(id) && id > 0),
+      ),
+    );
+
+    if (numericIds.length === 0) {
+      throw new Error("Không xác định được thiết bị cần điều chỉnh âm lượng");
     }
 
-    const updatedIds = [...deletedIds, deviceId];
+    try {
+      await apiClient.put("/api/Device/update-volume", {
+        deviceIds: numericIds,
+        volume,
+      });
+    } catch (error) {
+      throw new Error(
+        extractApiErrorMessage(error, "Không thể cập nhật âm lượng thiết bị"),
+      );
+    }
+  },
 
-    localStorage.setItem(DELETED_DEVICES_KEY, JSON.stringify(updatedIds));
+  loginDevice: async (
+    deviceIdOrCode: string,
+    code: string,
+  ): Promise<void> => {
+    try {
+      await apiClient.post("/api/Device/login", {
+        deviceId: deviceIdOrCode,
+        code,
+      });
+    } catch (error) {
+      throw new Error(
+        extractApiErrorMessage(error, "Không thể đăng nhập thiết bị"),
+      );
+    }
+  },
 
-    return true;
+  getServiceNames: (
+    serviceIds: string[],
+    serviceNameMap: Record<string, string> = {},
+  ): string[] => {
+    return serviceIds.map((serviceId) => {
+      return serviceNameMap[serviceId] ?? serviceId;
+    });
   },
 };

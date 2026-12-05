@@ -66,6 +66,23 @@ export default function ServiceListPage() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [counterMap, setCounterMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+
+    const fetchCounters = async () => {
+      const map = await serviceService.getAllCounterMap();
+      if (active) {
+        setCounterMap(map);
+      }
+    };
+
+    void fetchCounters();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Lấy danh sách dịch vụ
   useEffect(() => {
@@ -166,7 +183,10 @@ export default function ServiceListPage() {
       width: 280,
 
       render: (counterIds: string[]) => {
-        const counterNames = serviceService.getCounterNames(counterIds);
+        const counterNames = serviceService.getCounterNames(
+          counterIds,
+          counterMap,
+        );
 
         return counterNames.join(", ");
       },

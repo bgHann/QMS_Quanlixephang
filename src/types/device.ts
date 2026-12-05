@@ -16,6 +16,7 @@ export interface Device {
   connectionStatus: ConnectionStatus;
 
   ipAddress?: string;
+  password?: string | null;
 
   volume: number;
   showQueue: boolean;
