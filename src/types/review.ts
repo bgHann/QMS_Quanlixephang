@@ -13,6 +13,20 @@ export interface Review {
   rating: number;
 }
 
+export interface QuestionOption {
+  id: number;
+  value: string;
+}
+
+export interface ReviewQuestion {
+  id: number;
+  title: string;
+  type: "choice" | "text";
+  options: QuestionOption[];
+  required: boolean;
+  allowOther: boolean;
+}
+
 export interface ReviewTemplate {
   id: number;
   code: string;
@@ -22,6 +36,7 @@ export interface ReviewTemplate {
   counter: string;
   status: TemplateStatus;
   createdAt: string;
+  questionList?: ReviewQuestion[];
 }
 
 export interface ReviewFilter {
