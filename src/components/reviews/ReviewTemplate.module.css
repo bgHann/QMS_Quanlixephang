@@ -200,23 +200,34 @@
   font-size: 13px;
 }
 
+/* =========================
+   CÁC NÚT CHỨC NĂNG BÊN PHẢI
+========================= */
+
 .sideActions {
   position: absolute;
   top: 8px;
   right: -24px;
   display: flex;
   flex-direction: column;
-  z-index: 2;
+  z-index: 20;
+  pointer-events: auto;
 }
 
 .sideActions button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 36px;
   height: 36px;
+  padding: 0;
   border: none;
   background: #fff7f1;
   color: #ff7900;
   font-size: 16px;
   cursor: pointer;
+  pointer-events: auto;
   transition: all 0.2s;
 }
 
@@ -228,11 +239,18 @@
 .sideActions .deleteButton {
   background: #fff1f0;
   color: #ff4d4f;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .sideActions .deleteButton:hover {
   background: #ff4d4f;
   color: #fff;
+}
+
+.sideActions .deleteButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* =========================

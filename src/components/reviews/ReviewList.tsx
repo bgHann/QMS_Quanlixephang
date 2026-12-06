@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Table,
   Input,
@@ -17,9 +17,12 @@ import {
   CalendarOutlined,
   InfoCircleOutlined,
   MessageOutlined,
-  CalendarOutlined as CalendarIcon,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
+import type { Dayjs } from "dayjs";
+
+import { reviewService } from "../../api/services/reviewService";
+import type { ApiCounterItem } from "../../api/services/reviewService";
 import styles from "./ReviewList.module.css";
 
 const { RangePicker } = DatePicker;
@@ -31,18 +34,6 @@ interface ReviewItem {
   time: string;
   content: string;
 }
-
-const initialData: ReviewItem[] = [
-  { key: 1, code: "2010001", counter: "Khám tim mạch", time: "14:35 - 07/11/2021", content: "-" },
-  { key: 2, code: "2010001", counter: "Khám sản - Phụ Khoa", time: "14:35 - 07/11/2021", content: "-" },
-  { key: 3, code: "2010001", counter: "Khám răng hàm mặt", time: "14:35 - 07/11/2021", content: "Đánh giá thứ nhất: Tốt" },
-  { key: 4, code: "2010001", counter: "Khám tai mũi họng", time: "14:35 - 07/11/2021", content: "Dịch vụ tốt" },
-  { key: 5, code: "2010001", counter: "Khám hô hấp", time: "14:35 - 07/11/2021", content: "-" },
-  { key: 6, code: "2010001", counter: "Khám tổng quát", time: "14:35 - 07/11/2021", content: "Chờ lâu" },
-  { key: 7, code: "2010001", counter: "Khám tai mũi họng", time: "14:35 - 07/11/2021", content: "-" },
-  { key: 8, code: "2010001", counter: "Khám tổng quát", time: "14:35 - 07/11/2021", content: "-" },
-  { key: 9, code: "2010001", counter: "Khám tai mũi họng", time: "14:35 - 07/11/2021", content: "-" },
-];
 
 const ratingQuestions = [
   "Thời gian xử lý",
@@ -59,11 +50,15 @@ const ratingOptions = [
 ];
 
 const ReviewList = () => {
-  const [data] = useState<ReviewItem[]>(initialData);
-  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([5]);
+  const [data, setData] = useState<ReviewItem[]>([]);
+  const [counters, setCounters] = useState<ApiCounterItem[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [searchText, setSearchText] = useState("");
   const [counter, setCounter] = useState("all");
-  const [page, setPage] = useState(3);
+  const [dateRange, setDateRange] = useState<[string, string] | null>(null);
+  const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [detail, setDetail] = useState<ReviewItem | null>(null);
 
@@ -75,14 +70,76 @@ const ReviewList = () => {
     "Mức độ hài lòng của bạn": "normal",
   });
 
+  // Lấy danh sách đánh giá từ reviewService.
+  // Hiện tại reviewService đọc dữ liệu đánh giá từ Local Storage
+  // vì backend chưa có API lấy lịch sử đánh giá.
+  const loadReviews = () => {
+    try {
+      const reviews = reviewService.searchReviews();
+
+      const mappedData: ReviewItem[] = reviews.map((item) => ({
+        key: item.id,
+        code: item.code,
+        counter: item.counter,
+        time: item.reviewTime,
+        content: item.content,
+      }));
+
+      setData(mappedData);
+    } catch (error) {
+      console.error("Lỗi tải danh sách đánh giá:", error);
+      message.error("Không thể tải danh sách đánh giá");
+    }
+  };
+
+  // Lấy danh sách quầy từ API backend.
+  const loadCounters = async () => {
+    try {
+      const result = await reviewService.getApiCounters();
+      setCounters(result);
+    } catch (error) {
+      console.error("Lỗi tải danh sách quầy:", error);
+      message.error("Không thể tải danh sách quầy từ máy chủ");
+    }
+  };
+
+  useEffect(() => {
+    loadReviews();
+    loadCounters();
+  }, []);
+
+  // Lọc dữ liệu đánh giá.
   const filteredData = data.filter((item) => {
+    const keyword = searchText.trim().toLowerCase();
+
     const matchSearch =
-      item.code.toLowerCase().includes(searchText.toLowerCase()) ||
-      item.counter.toLowerCase().includes(searchText.toLowerCase());
+      !keyword ||
+      item.code.toLowerCase().includes(keyword) ||
+      item.counter.toLowerCase().includes(keyword) ||
+      item.content.toLowerCase().includes(keyword);
 
     const matchCounter = counter === "all" || item.counter === counter;
-    return matchSearch && matchCounter;
+
+    let matchDate = true;
+
+    if (dateRange) {
+      const datePart = item.time.split(" ")[0];
+      const parts = datePart.split("/");
+
+      if (parts.length === 3) {
+        const reviewDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
+        matchDate =
+          reviewDate >= dateRange[0] && reviewDate <= dateRange[1];
+      } else {
+        matchDate = false;
+      }
+    }
+
+    return matchSearch && matchCounter && matchDate;
   });
+
+  const startIndex = (page - 1) * pageSize;
+  const pageData = filteredData.slice(startIndex, startIndex + pageSize);
 
   const columns: ColumnsType<ReviewItem> = [
     {
@@ -134,16 +191,36 @@ const ReviewList = () => {
     }));
   };
 
+  const handleDateChange = (
+    dates: [Dayjs | null, Dayjs | null] | null,
+  ) => {
+    if (!dates || !dates[0] || !dates[1]) {
+      setDateRange(null);
+      setPage(1);
+      return;
+    }
+
+    setDateRange([
+      dates[0].format("YYYY-MM-DD"),
+      dates[1].format("YYYY-MM-DD"),
+    ]);
+    setPage(1);
+  };
+
   const handleSubmitReview = () => {
-    const completed = ratingQuestions.every((question) => ratings[question]);
+    const completed = ratingQuestions.every(
+      (question) => ratings[question],
+    );
 
     if (!completed) {
       message.warning("Vui lòng hoàn thành thông tin đánh giá");
       return;
     }
 
-    message.success("Gửi đánh giá thành công");
-    setOpenReviewForm(false);
+    // Chưa có API POST đánh giá trong Swagger hiện tại.
+    message.warning(
+      "Backend hiện chưa cung cấp API gửi đánh giá. Thông tin chưa được lưu.",
+    );
   };
 
   return (
@@ -155,7 +232,10 @@ const ReviewList = () => {
             placeholder="Tìm kiếm"
             prefix={<SearchOutlined />}
             value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
+            onChange={(e) => {
+              setSearchText(e.target.value);
+              setPage(1);
+            }}
             allowClear
           />
         </div>
@@ -164,15 +244,17 @@ const ReviewList = () => {
           <label>Quầy dịch vụ</label>
           <Select
             value={counter}
-            onChange={setCounter}
+            onChange={(value) => {
+              setCounter(value);
+              setPage(1);
+            }}
+            loading={loading}
             options={[
               { label: "Tất cả", value: "all" },
-              { label: "Khám tim mạch", value: "Khám tim mạch" },
-              { label: "Khám sản - Phụ Khoa", value: "Khám sản - Phụ Khoa" },
-              { label: "Khám răng hàm mặt", value: "Khám răng hàm mặt" },
-              { label: "Khám tai mũi họng", value: "Khám tai mũi họng" },
-              { label: "Khám hô hấp", value: "Khám hô hấp" },
-              { label: "Khám tổng quát", value: "Khám tổng quát" },
+              ...counters.map((item) => ({
+                label: item.name,
+                value: item.name,
+              })),
             ]}
           />
         </div>
@@ -184,6 +266,7 @@ const ReviewList = () => {
             placeholder={["10/10/2021", "19/10/2021"]}
             suffixIcon={<CalendarOutlined />}
             separator={<span className={styles.dateSeparator}>›</span>}
+            onChange={handleDateChange}
           />
         </div>
       </div>
@@ -192,7 +275,8 @@ const ReviewList = () => {
         <Table
           rowKey="key"
           columns={columns}
-          dataSource={filteredData}
+          dataSource={pageData}
+          loading={loading}
           rowSelection={rowSelection}
           pagination={false}
           size="small"
@@ -208,7 +292,10 @@ const ReviewList = () => {
           <span>Đang hiển thị</span>
           <Select
             value={pageSize}
-            onChange={setPageSize}
+            onChange={(value) => {
+              setPageSize(value);
+              setPage(1);
+            }}
             options={[
               { label: "10", value: 10 },
               { label: "20", value: 20 },
@@ -221,10 +308,10 @@ const ReviewList = () => {
         <Pagination
           current={page}
           pageSize={pageSize}
-          total={30}
+          total={filteredData.length}
           onChange={setPage}
           showSizeChanger={false}
-          itemRender={(current, type, originalElement) => {
+          itemRender={(_, type, originalElement) => {
             if (type === "prev") return <span>‹ Trước</span>;
             if (type === "next") return <span>Sau ›</span>;
             return originalElement;
@@ -259,7 +346,10 @@ const ReviewList = () => {
                 <label>
                   Số thứ tự của bạn <span>*</span>
                 </label>
-                <Input placeholder="Nhập số thứ tự của bạn" defaultValue="2010001" />
+                <Input
+                  placeholder="Nhập số thứ tự của bạn"
+                  defaultValue="2010001"
+                />
               </div>
 
               <div className={styles.reviewField}>
@@ -270,7 +360,7 @@ const ReviewList = () => {
                   className={styles.reviewDate}
                   placeholder="Chọn ngày"
                   format="DD/MM/YYYY"
-                  suffixIcon={<CalendarIcon />}
+                  suffixIcon={<CalendarOutlined />}
                 />
               </div>
 
@@ -282,22 +372,10 @@ const ReviewList = () => {
                   mode="multiple"
                   className={styles.reviewCounter}
                   placeholder="Chọn quầy dịch vụ"
-                  defaultValue={[
-                    "Nội soi",
-                    "Nội soi",
-                    "Nội soi",
-                    "Nội soi",
-                    "Nội soi",
-                    "Nội soi",
-                    "Khám tổng quát",
-                    "Khám tổng quát",
-                    "Khám tổng quát",
-                  ]}
-                  options={[
-                    { label: "Nội soi", value: "Nội soi" },
-                    { label: "Khám tổng quát", value: "Khám tổng quát" },
-                    { label: "Khám tim mạch", value: "Khám tim mạch" },
-                  ]}
+                  options={counters.map((item) => ({
+                    label: item.name,
+                    value: item.name,
+                  }))}
                 />
               </div>
 
@@ -336,10 +414,7 @@ const ReviewList = () => {
                       }
                     >
                       {ratingOptions.map((option) => (
-                        <Radio
-                          key={option.value}
-                          value={option.value}
-                        />
+                        <Radio key={option.value} value={option.value} />
                       ))}
                     </Radio.Group>
                   </div>
@@ -366,7 +441,7 @@ const ReviewList = () => {
         </div>
       </Modal>
 
-      {/* Modal chi tiết đánh giá hiện tại */}
+      {/* Modal chi tiết đánh giá */}
       <Modal
         title="Chi tiết đánh giá"
         open={!!detail}
@@ -376,10 +451,18 @@ const ReviewList = () => {
       >
         {detail && (
           <div className={styles.detailContent}>
-            <p><b>STT đánh giá:</b> {detail.code}</p>
-            <p><b>Quầy dịch vụ:</b> {detail.counter}</p>
-            <p><b>Thời gian:</b> {detail.time}</p>
-            <p><b>Nội dung:</b> {detail.content}</p>
+            <p>
+              <b>STT đánh giá:</b> {detail.code}
+            </p>
+            <p>
+              <b>Quầy dịch vụ:</b> {detail.counter}
+            </p>
+            <p>
+              <b>Thời gian:</b> {detail.time}
+            </p>
+            <p>
+              <b>Nội dung:</b> {detail.content}
+            </p>
           </div>
         )}
       </Modal>

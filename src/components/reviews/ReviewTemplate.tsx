@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Table,
   Input,
@@ -27,30 +27,18 @@ import {
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import type { UploadProps } from "antd";
+
+import { reviewService } from "../../api/services/reviewService";
+import type {
+  ApiCounterItem,
+  DisplayConfig,
+} from "../../api/services/reviewService";
+import type {
+  ReviewTemplate as ReviewTemplateData,
+  ReviewQuestion,
+} from "../../types/review";
+
 import styles from "./ReviewTemplate.module.css";
-
-interface QuestionOption {
-  id: number;
-  value: string;
-}
-
-interface ReviewQuestion {
-  id: number;
-  title: string;
-  type: "choice" | "text";
-  options: QuestionOption[];
-  required: boolean;
-  allowOther: boolean;
-}
-
-interface TemplateItem {
-  key: number;
-  code: string;
-  name: string;
-  content: string;
-  questions: string;
-  questionList?: ReviewQuestion[];
-}
 
 const createQuestion = (): ReviewQuestion => ({
   id: Date.now() + Math.floor(Math.random() * 1000),
@@ -64,21 +52,22 @@ const createQuestion = (): ReviewQuestion => ({
   allowOther: false,
 });
 
-const initialTemplates: TemplateItem[] = [
-  { key: 1, code: "2010001", name: "Khám tim mạch", content: "-", questions: "-" },
-  { key: 2, code: "2010002", name: "Khám sản - Phụ Khoa", content: "-", questions: "-" },
-  { key: 3, code: "2010003", name: "Khám răng hàm mặt", content: "Đánh giá thứ nhất: Tệ...", questions: "2 câu hỏi" },
-  { key: 4, code: "2010004", name: "Khám tai mũi họng", content: "Dịch vụ tốt", questions: "2 câu hỏi" },
-  { key: 5, code: "2010005", name: "Khám hô hấp", content: "-", questions: "-" },
-  { key: 6, code: "2010006", name: "Khám tổng quát", content: "Chờ lâu", questions: "2 câu hỏi" },
-  { key: 7, code: "2010007", name: "Khám tai mũi họng", content: "-", questions: "-" },
-  { key: 8, code: "2010008", name: "Khám tổng quát", content: "-", questions: "-" },
-  { key: 9, code: "2010009", name: "Khám tai mũi họng", content: "-", questions: "-" },
-  { key: 10, code: "2010010", name: "Khám tổng quát", content: "-", questions: "-" },
-];
+interface TemplateItem {
+  key: number;
+  code: string;
+  name: string;
+  content: string;
+  questions: string;
+  counter: string;
+  questionList?: ReviewQuestion[];
+}
 
 const ReviewTemplate = () => {
-  const [data, setData] = useState<TemplateItem[]>(initialTemplates);
+  const [data, setData] = useState<TemplateItem[]>([]);
+  const [counters, setCounters] = useState<ApiCounterItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [savingSetting, setSavingSetting] = useState(false);
+
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [searchText, setSearchText] = useState("");
   const [counter, setCounter] = useState("all");
@@ -96,35 +85,142 @@ const ReviewTemplate = () => {
   const [allowRepeat, setAllowRepeat] = useState(false);
   const [reviewStatus, setReviewStatus] = useState("all");
 
-  const filteredData = data.filter((item) => {
-    const matchSearch =
-      item.code.toLowerCase().includes(searchText.toLowerCase()) ||
-      item.name.toLowerCase().includes(searchText.toLowerCase());
+  const [displayConfig, setDisplayConfig] =
+    useState<DisplayConfig | null>(null);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
 
-    return matchSearch && (counter === "all" || item.name === counter);
+  // State điều khiển hộp thoại xác nhận xóa
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // =====================================
+  // CHUYỂN ĐỔI DỮ LIỆU
+  // =====================================
+
+  const mapTemplate = (item: ReviewTemplateData): TemplateItem => ({
+    key: item.id,
+    code: item.code,
+    name: item.name,
+    content: item.content || "-",
+    questions: item.questionCount
+      ? `${item.questionCount} câu hỏi`
+      : "-",
+    counter: item.counter,
+    questionList: item.questionList || [],
   });
+
+  // =====================================
+  // TẢI DANH SÁCH MẪU ĐÁNH GIÁ
+  // =====================================
+
+  const loadTemplates = () => {
+    try {
+      const result = reviewService.getTemplates();
+      setData(result.map(mapTemplate));
+    } catch (error) {
+      console.error("Lỗi tải mẫu đánh giá:", error);
+      message.error("Không thể tải danh sách mẫu đánh giá");
+    }
+  };
+
+  // =====================================
+  // TẢI DANH SÁCH QUẦY TỪ API
+  // =====================================
+
+  const loadCounters = async () => {
+    setLoading(true);
+
+    try {
+      const result = await reviewService.getApiCounters();
+      setCounters(result);
+    } catch (error) {
+      console.error("Lỗi tải danh sách quầy:", error);
+      message.error("Không thể tải danh sách quầy từ máy chủ");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // =====================================
+  // TẢI CẤU HÌNH HIỂN THỊ
+  // =====================================
+
+  const loadDisplayConfig = async () => {
+    try {
+      const result = await reviewService.getDisplayConfig();
+
+      setDisplayConfig(result);
+      setSelectedTemplateId(
+        result.evaluationTemplateId != null
+          ? String(result.evaluationTemplateId)
+          : "",
+      );
+    } catch (error) {
+      console.error("Lỗi tải cấu hình hiển thị:", error);
+      message.error("Không thể tải cấu hình đánh giá");
+    }
+  };
+
+  useEffect(() => {
+    loadTemplates();
+    loadCounters();
+    loadDisplayConfig();
+  }, []);
+
+  // =====================================
+  // TÌM KIẾM VÀ LỌC
+  // =====================================
+
+  const filteredData = data.filter((item) => {
+    const keyword = searchText.trim().toLowerCase();
+
+    const matchSearch =
+      item.code.toLowerCase().includes(keyword) ||
+      item.name.toLowerCase().includes(keyword) ||
+      item.content.toLowerCase().includes(keyword);
+
+    const matchCounter =
+      counter === "all" ||
+      item.counter === counter ||
+      item.counter === "Tất cả quầy";
+
+    return matchSearch && matchCounter;
+  });
+
+  const pageData = filteredData.slice(
+    (page - 1) * pageSize,
+    page * pageSize,
+  );
+
+  // =====================================
+  // MỞ FORM THÊM MẪU
+  // =====================================
 
   const openAddEditor = () => {
     setEditingItem(null);
-    setTemplateCode(
-      `201${String(Date.now()).slice(-4)}`
-    );
+    setTemplateCode(`MDG${String(Date.now()).slice(-3)}`);
     setTemplateName("");
     setTemplateContent("");
     setQuestions([createQuestion(), createQuestion()]);
     setEditorOpen(true);
   };
 
+  // =====================================
+  // MỞ FORM CHỈNH SỬA
+  // =====================================
+
   const openEditEditor = (record: TemplateItem) => {
     setEditingItem(record);
     setTemplateCode(record.code);
     setTemplateName(record.name);
     setTemplateContent(record.content === "-" ? "" : record.content);
+
     setQuestions(
       record.questionList?.length
         ? record.questionList
-        : [createQuestion(), createQuestion()]
+        : [createQuestion(), createQuestion()],
     );
+
     setEditorOpen(true);
   };
 
@@ -133,16 +229,20 @@ const ReviewTemplate = () => {
     setEditingItem(null);
   };
 
+  // =====================================
+  // CẬP NHẬT CÂU HỎI
+  // =====================================
+
   const updateQuestion = (
     questionId: number,
-    changes: Partial<ReviewQuestion>
+    changes: Partial<ReviewQuestion>,
   ) => {
     setQuestions((prev) =>
       prev.map((question) =>
         question.id === questionId
           ? { ...question, ...changes }
-          : question
-      )
+          : question,
+      ),
     );
   };
 
@@ -164,8 +264,14 @@ const ReviewTemplate = () => {
   };
 
   const removeQuestion = (questionId: number) => {
-    setQuestions((prev) => prev.filter((item) => item.id !== questionId));
+    setQuestions((prev) =>
+      prev.filter((item) => item.id !== questionId),
+    );
   };
+
+  // =====================================
+  // CẬP NHẬT LỰA CHỌN
+  // =====================================
 
   const addOption = (questionId: number) => {
     setQuestions((prev) =>
@@ -175,18 +281,21 @@ const ReviewTemplate = () => {
               ...question,
               options: [
                 ...question.options,
-                { id: Date.now(), value: "" },
+                {
+                  id: Date.now() + Math.floor(Math.random() * 1000),
+                  value: "",
+                },
               ],
             }
-          : question
-      )
+          : question,
+      ),
     );
   };
 
   const updateOption = (
     questionId: number,
     optionId: number,
-    value: string
+    value: string,
   ) => {
     setQuestions((prev) =>
       prev.map((question) =>
@@ -194,11 +303,13 @@ const ReviewTemplate = () => {
           ? {
               ...question,
               options: question.options.map((option) =>
-                option.id === optionId ? { ...option, value } : option
+                option.id === optionId
+                  ? { ...option, value }
+                  : option,
               ),
             }
-          : question
-      )
+          : question,
+      ),
     );
   };
 
@@ -207,10 +318,14 @@ const ReviewTemplate = () => {
       prev.map((question) =>
         question.id === questionId
           ? { ...question, allowOther: true }
-          : question
-      )
+          : question,
+      ),
     );
   };
+
+  // =====================================
+  // LƯU MẪU ĐÁNH GIÁ
+  // =====================================
 
   const handleSave = () => {
     if (!templateCode.trim()) {
@@ -238,31 +353,51 @@ const ReviewTemplate = () => {
       return;
     }
 
-    const questionCount = `${questions.length} câu hỏi`;
+    if (
+      questions.some(
+        (question) =>
+          question.type === "choice" &&
+          question.options.some((option) => !option.value.trim()),
+      )
+    ) {
+      message.warning("Vui lòng nhập đầy đủ các lựa chọn");
+      return;
+    }
 
-    const newItem: TemplateItem = {
-      key: editingItem ? editingItem.key : Date.now(),
-      code: templateCode,
-      name: templateName,
-      content: templateContent,
-      questions: questionCount,
+    const templateData = {
+      code: templateCode.trim(),
+      name: templateName.trim(),
+      content: templateContent.trim(),
+      questionCount: questions.length,
+      counter: editingItem?.counter || "Tất cả quầy",
+      status: "Đang sử dụng" as const,
+      createdAt: editingItem
+        ? reviewService.getTemplateById(editingItem.key)?.createdAt ||
+          new Date().toLocaleDateString("vi-VN")
+        : new Date().toLocaleDateString("vi-VN"),
       questionList: questions,
     };
 
-    if (editingItem) {
-      setData((prev) =>
-        prev.map((item) =>
-          item.key === editingItem.key ? newItem : item
-        )
-      );
-      message.success("Cập nhật mẫu đánh giá thành công");
-    } else {
-      setData((prev) => [...prev, newItem]);
-      message.success("Thêm mẫu đánh giá thành công");
-    }
+    try {
+      if (editingItem) {
+        reviewService.updateTemplate(editingItem.key, templateData);
+        message.success("Cập nhật mẫu đánh giá thành công");
+      } else {
+        reviewService.addTemplate(templateData);
+        message.success("Thêm mẫu đánh giá thành công");
+      }
 
-    closeEditor();
+      loadTemplates();
+      closeEditor();
+    } catch (error) {
+      console.error("Lỗi lưu mẫu đánh giá:", error);
+      message.error("Không thể lưu mẫu đánh giá");
+    }
   };
+
+  // =====================================
+  // XÓA MỘT MẪU
+  // =====================================
 
   const handleDelete = (record: TemplateItem) => {
     Modal.confirm({
@@ -271,37 +406,98 @@ const ReviewTemplate = () => {
       okText: "Xóa",
       cancelText: "Hủy",
       okButtonProps: { danger: true },
+      centered: true,
       onOk: () => {
-        setData((prev) => prev.filter((item) => item.key !== record.key));
-        setSelectedRowKeys((prev) =>
-          prev.filter((key) => key !== record.key)
-        );
-        message.success("Đã xóa mẫu đánh giá");
+        try {
+          const deletedCount = reviewService.deleteManyTemplates([
+            record.key,
+          ]);
+
+          if (deletedCount === 0) {
+            message.warning("Không tìm thấy mẫu đánh giá cần xóa");
+            return;
+          }
+
+          setSelectedRowKeys((prev) =>
+            prev.filter((key) => Number(key) !== record.key),
+          );
+
+          loadTemplates();
+          message.success("Đã xóa mẫu đánh giá");
+        } catch (error) {
+          console.error("Lỗi xóa mẫu:", error);
+          message.error("Không thể xóa mẫu đánh giá");
+        }
       },
     });
   };
 
+  // =====================================
+  // MỞ HỘP THOẠI XÓA NHIỀU MẪU
+  // =====================================
+
   const deleteSelected = () => {
-    if (selectedRowKeys.length === 0) {
+    const selectedIds = selectedRowKeys
+      .map((key) => Number(key))
+      .filter((id) => Number.isFinite(id));
+
+    if (selectedIds.length === 0) {
       message.warning("Vui lòng chọn mẫu đánh giá cần xóa");
       return;
     }
 
-    Modal.confirm({
-      title: "Xóa mẫu đánh giá",
-      content: `Bạn có chắc chắn muốn xóa ${selectedRowKeys.length} mẫu đã chọn?`,
-      okText: "Xóa",
-      cancelText: "Hủy",
-      okButtonProps: { danger: true },
-      onOk: () => {
-        setData((prev) =>
-          prev.filter((item) => !selectedRowKeys.includes(item.key))
-        );
-        setSelectedRowKeys([]);
-        message.success("Đã xóa các mẫu được chọn");
-      },
-    });
+    setDeleteConfirmOpen(true);
   };
+
+  // =====================================
+  // XÁC NHẬN XÓA NHIỀU MẪU
+  // =====================================
+
+  const confirmDeleteSelected = () => {
+    const selectedIds = selectedRowKeys
+      .map((key) => Number(key))
+      .filter((id) => Number.isFinite(id));
+
+    if (selectedIds.length === 0) {
+      message.warning("Vui lòng chọn mẫu đánh giá cần xóa");
+      setDeleteConfirmOpen(false);
+      return;
+    }
+
+    setDeleting(true);
+
+    try {
+      const deletedCount = reviewService.deleteManyTemplates(selectedIds);
+
+      if (deletedCount === 0) {
+        message.warning("Không tìm thấy mẫu đánh giá cần xóa");
+        return;
+      }
+
+      const remainingTemplates = reviewService.getTemplates();
+
+      setData(remainingTemplates.map(mapTemplate));
+      setSelectedRowKeys([]);
+      setDeleteConfirmOpen(false);
+
+      setPage((currentPage) => {
+        const remainingCount = remainingTemplates.length;
+        const lastPage = Math.max(1, Math.ceil(remainingCount / pageSize));
+        return Math.min(currentPage, lastPage);
+      });
+
+      message.success(`Đã xóa ${deletedCount} mẫu đánh giá`);
+    } catch (error) {
+      console.error("Lỗi xóa mẫu đánh giá:", error);
+      message.error("Không thể xóa các mẫu đánh giá");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  // =====================================
+  // UPLOAD FILE
+  // =====================================
 
   const uploadProps: UploadProps = {
     accept: ".xlsx,.xls,.csv",
@@ -311,6 +507,10 @@ const ReviewTemplate = () => {
       return false;
     },
   };
+
+  // =====================================
+  // CỘT BẢNG
+  // =====================================
 
   const columns: ColumnsType<TemplateItem> = [
     {
@@ -353,6 +553,7 @@ const ReviewTemplate = () => {
                       <p>Tên đánh giá: {record.name}</p>
                       <p>Nội dung: {record.content}</p>
                       <p>Số câu hỏi: {record.questions}</p>
+                      <p>Quầy áp dụng: {record.counter}</p>
                     </div>
                   ),
                 })
@@ -372,6 +573,10 @@ const ReviewTemplate = () => {
     selectedRowKeys,
     onChange: (keys: React.Key[]) => setSelectedRowKeys(keys),
   };
+
+  // =====================================
+  // TRANG CHỈNH SỬA / THÊM MẪU
+  // =====================================
 
   if (editorOpen) {
     return (
@@ -429,6 +634,7 @@ const ReviewTemplate = () => {
               </div>
 
               <Button
+                htmlType="button"
                 icon={<PlusOutlined />}
                 onClick={addQuestion}
                 className={styles.outlineButton}
@@ -438,6 +644,7 @@ const ReviewTemplate = () => {
 
               <Upload {...uploadProps}>
                 <Button
+                  htmlType="button"
                   icon={<UploadOutlined />}
                   className={styles.outlineButton}
                 >
@@ -447,7 +654,7 @@ const ReviewTemplate = () => {
             </div>
 
             <div className={styles.questionList}>
-              {questions.map((question, index) => (
+              {questions.map((question) => (
                 <div className={styles.questionCard} key={question.id}>
                   <div className={styles.dragHandle}>
                     <HolderOutlined />
@@ -500,17 +707,18 @@ const ReviewTemplate = () => {
                                 updateOption(
                                   question.id,
                                   option.id,
-                                  e.target.value
+                                  e.target.value,
                                 )
                               }
                               placeholder="Nhập lựa chọn"
                             />
                             <button
+                              type="button"
                               className={styles.removeOption}
                               onClick={() =>
                                 updateQuestion(question.id, {
                                   options: question.options.filter(
-                                    (item) => item.id !== option.id
+                                    (item) => item.id !== option.id,
                                   ),
                                 })
                               }
@@ -526,6 +734,7 @@ const ReviewTemplate = () => {
                             <Radio disabled />
                             <Input value="Người dùng nhập" disabled />
                             <button
+                              type="button"
                               className={styles.removeOption}
                               onClick={() =>
                                 updateQuestion(question.id, {
@@ -539,11 +748,17 @@ const ReviewTemplate = () => {
                         )}
 
                         <div className={styles.optionActions}>
-                          <button onClick={() => addOption(question.id)}>
+                          <button
+                            type="button"
+                            onClick={() => addOption(question.id)}
+                          >
                             Thêm lựa chọn
                           </button>
                           <span />
-                          <button onClick={() => addOtherOption(question.id)}>
+                          <button
+                            type="button"
+                            onClick={() => addOtherOption(question.id)}
+                          >
                             Thêm “Khác”
                           </button>
                         </div>
@@ -569,6 +784,7 @@ const ReviewTemplate = () => {
                       </div>
 
                       <button
+                        type="button"
                         title="Nhân bản câu hỏi"
                         onClick={() => duplicateQuestion(question)}
                       >
@@ -576,6 +792,7 @@ const ReviewTemplate = () => {
                       </button>
 
                       <button
+                        type="button"
                         title="Xóa câu hỏi"
                         onClick={() => removeQuestion(question.id)}
                       >
@@ -596,10 +813,15 @@ const ReviewTemplate = () => {
         </div>
 
         <div className={styles.editorFooter}>
-          <Button onClick={closeEditor} className={styles.cancelButton}>
+          <Button
+            htmlType="button"
+            onClick={closeEditor}
+            className={styles.cancelButton}
+          >
             Hủy bỏ
           </Button>
           <Button
+            htmlType="button"
             type="primary"
             onClick={handleSave}
             className={styles.confirmButton}
@@ -611,6 +833,10 @@ const ReviewTemplate = () => {
     );
   }
 
+  // =====================================
+  // TRANG DANH SÁCH MẪU ĐÁNH GIÁ
+  // =====================================
+
   return (
     <div className={styles.container}>
       <div className={styles.filterArea}>
@@ -620,7 +846,10 @@ const ReviewTemplate = () => {
             placeholder="Tìm kiếm"
             prefix={<SearchOutlined />}
             value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
+            onChange={(e) => {
+              setSearchText(e.target.value);
+              setPage(1);
+            }}
             allowClear
           />
         </div>
@@ -629,14 +858,17 @@ const ReviewTemplate = () => {
           <label>Quầy dịch vụ</label>
           <Select
             value={counter}
-            onChange={setCounter}
+            onChange={(value) => {
+              setCounter(value);
+              setPage(1);
+            }}
+            loading={loading}
             options={[
               { label: "Tất cả", value: "all" },
-              { label: "Khám tim mạch", value: "Khám tim mạch" },
-              { label: "Khám sản - Phụ Khoa", value: "Khám sản - Phụ Khoa" },
-              { label: "Khám răng hàm mặt", value: "Khám răng hàm mặt" },
-              { label: "Khám hô hấp", value: "Khám hô hấp" },
-              { label: "Khám tổng quát", value: "Khám tổng quát" },
+              ...counters.map((item) => ({
+                label: item.name,
+                value: item.name,
+              })),
             ]}
           />
         </div>
@@ -646,7 +878,8 @@ const ReviewTemplate = () => {
         <Table
           rowKey="key"
           columns={columns}
-          dataSource={filteredData}
+          dataSource={pageData}
+          loading={loading}
           rowSelection={rowSelection}
           pagination={false}
           size="middle"
@@ -681,7 +914,7 @@ const ReviewTemplate = () => {
           total={filteredData.length}
           onChange={setPage}
           showSizeChanger={false}
-          itemRender={(current, type, originalElement) => {
+          itemRender={(_, type, originalElement) => {
             if (type === "prev") return <span>‹ Trước</span>;
             if (type === "next") return <span>Sau ›</span>;
             return originalElement;
@@ -691,24 +924,39 @@ const ReviewTemplate = () => {
 
       <div className={styles.sideActions}>
         <Tooltip title="Thêm mẫu đánh giá">
-          <button onClick={openAddEditor}>
-            <PlusOutlined />
-          </button>
+          <Button
+            htmlType="button"
+            onClick={openAddEditor}
+            icon={<PlusOutlined />}
+          />
         </Tooltip>
 
         <Tooltip title="Cài đặt đánh giá">
-          <button onClick={() => setSettingOpen(true)}>
-            <SettingOutlined />
-          </button>
+          <Button
+            htmlType="button"
+            onClick={() => {
+              setSettingOpen(true);
+              loadDisplayConfig();
+            }}
+            icon={<SettingOutlined />}
+          />
         </Tooltip>
 
         <Tooltip title="Xóa mẫu đã chọn">
-          <button className={styles.deleteButton} onClick={deleteSelected}>
-            <DeleteOutlined />
-          </button>
+          <Button
+            htmlType="button"
+            className={styles.deleteButton}
+            icon={<DeleteOutlined />}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              deleteSelected();
+            }}
+          />
         </Tooltip>
       </div>
 
+      {/* MODAL CÀI ĐẶT ĐÁNH GIÁ */}
       <Modal
         open={settingOpen}
         onCancel={() => setSettingOpen(false)}
@@ -752,25 +1000,110 @@ const ReviewTemplate = () => {
             />
           </div>
 
+          <div className={styles.settingField}>
+            <label>Mẫu đánh giá đang sử dụng</label>
+            <Select
+              value={selectedTemplateId || undefined}
+              onChange={setSelectedTemplateId}
+              placeholder="Chọn mẫu đánh giá"
+              className={styles.statusSelect}
+              options={data.map((item) => ({
+                label: `${item.code} - ${item.name}`,
+                value: String(item.key),
+              }))}
+            />
+          </div>
+
           <div className={styles.settingActions}>
             <Button
+              htmlType="button"
               onClick={() => setSettingOpen(false)}
               className={styles.cancelButton}
             >
               Hủy bỏ
             </Button>
+
             <Button
+              htmlType="button"
               type="primary"
+              loading={savingSetting}
               className={styles.confirmButton}
-              onClick={() => {
-                setSettingOpen(false);
-                message.success("Đã cập nhật cài đặt đánh giá");
+              onClick={async () => {
+                if (!displayConfig) {
+                  message.error("Chưa tải được cấu hình hiển thị");
+                  return;
+                }
+
+                if (!selectedTemplateId) {
+                  message.warning("Vui lòng chọn mẫu đánh giá");
+                  return;
+                }
+
+                setSavingSetting(true);
+
+                try {
+                  await reviewService.updateDisplayConfig({
+                    unitName: displayConfig.unitName,
+                    bannerText: displayConfig.bannerText,
+                    toneColorHex: displayConfig.toneColorHex,
+                    evaluationTemplateId: Number(selectedTemplateId),
+                  });
+
+                  setSettingOpen(false);
+                  message.success(
+                    "Đã cập nhật mẫu đánh giá đang sử dụng",
+                  );
+
+                  await loadDisplayConfig();
+                } catch (error) {
+                  console.error(
+                    "Lỗi cập nhật cấu hình đánh giá:",
+                    error,
+                  );
+                  message.error(
+                    "Không thể cập nhật cấu hình đánh giá",
+                  );
+                } finally {
+                  setSavingSetting(false);
+                }
               }}
             >
               Xác nhận
             </Button>
           </div>
         </div>
+      </Modal>
+
+      {/* MODAL XÁC NHẬN XÓA NHIỀU MẪU */}
+      <Modal
+        title="Xác nhận xóa mẫu đánh giá"
+        open={deleteConfirmOpen}
+        onCancel={() => {
+          if (!deleting) {
+            setDeleteConfirmOpen(false);
+          }
+        }}
+        onOk={confirmDeleteSelected}
+        okText="Xóa"
+        cancelText="Hủy"
+        okButtonProps={{
+          danger: true,
+          loading: deleting,
+          htmlType: "button",
+        }}
+        cancelButtonProps={{
+          disabled: deleting,
+        }}
+        centered
+        closable={!deleting}
+        maskClosable={false}
+        destroyOnClose
+      >
+        <p>
+          Bạn có chắc chắn muốn xóa{" "}
+          <strong>{selectedRowKeys.length}</strong> mẫu đánh giá đã chọn không?
+        </p>
+        <p>Thao tác này sẽ xóa các mẫu đã chọn khỏi danh sách.</p>
       </Modal>
     </div>
   );

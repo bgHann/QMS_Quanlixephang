@@ -28,20 +28,20 @@ import RoleFormPage from "./pages/settings/roles/RoleFormPage";
 import AccountListPage from "./pages/settings/accounts/AccountListPage";
 import LogoPage from "./pages/settings/logo/LogoPage";
 
-// module cấp số
+// Module cấp số
 import TicketListPage from "./pages/tickets/TicketListPage";
 import TicketRulePage from "./pages/tickets/TicketRulePage";
 
-// module thiết bị
+// Module thiết bị
 import DeviceListPage from "./pages/devices/DeviceListPage";
 import DeviceDetailPage from "./pages/devices/DeviceDetailPage";
 
-// module dịch vụ
+// Module dịch vụ
 import ServiceListPage from "./pages/services/ServiceListPage";
 import AddServicePage from "./pages/services/AddServicePage";
 import ServiceDetailPage from "./pages/services/ServiceDetailPage";
 
-// module quầy dịch vụ
+// Module quầy dịch vụ
 import CounterSelectPage from "./pages/counters/CounterSelectPage";
 import CounterWorkPage from "./pages/counters/CounterWorkPage";
 
@@ -52,7 +52,7 @@ import KioskLoginPage from "./pages/kiosk/login/KioskLoginPage";
 // Module Dashboard
 import DashboardPage from "./pages/dashboard/DashboardPage";
 
-// module đánh giá
+// Module đánh giá
 import ReviewListPage from "./pages/reviews/ReviewListPage";
 
 // Constants
