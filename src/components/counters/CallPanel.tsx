@@ -24,10 +24,11 @@ interface Props {
   counterId: string;
   waiting: number;
   counterName?: string;
-  onChanged: () => void; // báo trang cha tải lại số liệu
+  selectedSttId?: string;
+  onChanged: () => void;
 }
 
-export default function CallPanel({ counterId, waiting, onChanged }: Props) {
+export default function CallPanel({ counterId, waiting, selectedSttId, onChanged }: Props) {
   const navigate = useNavigate();
 
   const [now, setNow] = useState(dayjs());
@@ -59,6 +60,18 @@ export default function CallPanel({ counterId, waiting, onChanged }: Props) {
   useEffect(() => {
     counterService.getHistory(counterId).then(setHistory);
   }, [counterId]);
+  // Lấy file âm thanh từng số rồi phát lần lượt (lỗi âm thanh không làm hỏng việc gọi số)
+  const speak = async (tickets: { id: string; number: string }[]) => {
+    try {
+      const lists = await Promise.all(
+        tickets.map((t) => counterService.getAudio(counterId, t)),
+      );
+      const files = lists.flat();
+      if (files.length > 0) await playAudioSequence(files);
+    } catch {
+      message.warning("Không phát được âm thanh");
+    }
+  };
 
   // Gọi số: lấy tối đa batchSize số, tự check tất cả, phát âm thanh
   const handleCall = async (count: number) => {
@@ -68,7 +81,7 @@ export default function CallPanel({ counterId, waiting, onChanged }: Props) {
     }
     setBusy(true);
     try {
-      const picked = await counterService.callBatch(counterId, count);
+      const picked = await counterService.callBatch(counterId, count, selectedSttId);
       if (picked.length === 0) message.info("Hiện không còn số đang chờ");
       const next: CallingTicket[] = picked.map((t) => ({
         ...t,
@@ -77,8 +90,7 @@ export default function CallPanel({ counterId, waiting, onChanged }: Props) {
       setCalling(next); // bỏ các số đã xử lý ở lượt trước
       setMode(count === 1 ? "single" : "multi");
       setChecked(next.map((t) => t.id));
-      const audio = picked.flatMap((t) => t.audioSequence ?? []);
-      if (audio.length > 0) void playAudioSequence(audio);
+      void speak(next);
       onChanged();
     } catch {
       message.error("Gọi số thất bại, vui lòng thử lại");
@@ -110,22 +122,10 @@ export default function CallPanel({ counterId, waiting, onChanged }: Props) {
   // Gọi lại: gọi API từng số rồi phát âm thanh
   const handleRecall = async () => {
     if (noneChecked) return;
-    setBusy(true);
-    try {
-      const audio: string[] = [];
-      for (const t of checkedTickets) {
-        const files = await counterService.recallTicket(counterId, t.id);
-        audio.push(...files);
-      }
-      message.success(
-        `Đang gọi lại số ${checkedTickets.map((t) => t.number).join(", ")}`,
-      );
-      if (audio.length > 0) void playAudioSequence(audio);
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : "Gọi lại thất bại");
-    } finally {
-      setBusy(false);
-    }
+    message.success(
+      `Đang gọi lại số ${checkedTickets.map((t) => t.number).join(", ")}`,
+    );
+    void speak(checkedTickets);
   };
 
   const toggleOne = (id: string) =>
@@ -332,9 +332,12 @@ export default function CallPanel({ counterId, waiting, onChanged }: Props) {
                   size="small"
                   className={styles.recallBtn}
                   icon={<ReloadOutlined />}
-                  onClick={() => message.success(`Đang gọi lại số ${h.number}`)}
+                  onClick={() => {
+                    message.success(`Đang gọi lại số ${h.number}`);
+                    void speak([{ id: h.id, number: h.number }]);
+                  }}
                 >
-                  Gọi lại
+
                 </Button>
               )}
             </span>

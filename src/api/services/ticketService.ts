@@ -303,8 +303,17 @@ export const ticketService = {
       throw new Error("ID dịch vụ không hợp lệ.");
     }
 
+    let userId = 4;
+    try {
+      const token = localStorage.getItem("accessToken") ?? "";
+      const payload = JSON.parse(atob(token.split(".")[1]));
+      userId = Number(payload?.UserId) || 4;
+    } catch {
+      // dùng giá trị mặc định
+    }
+
     return apiPost(
-      `/api/Kiosk/ticket/${serviceId}?counterId=${counterId}`,
+      `/api/Kiosk/ticket/${serviceId}?counterId=${counterId}&userId=${userId}`,
     );
   },
 

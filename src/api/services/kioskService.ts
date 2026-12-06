@@ -11,9 +11,19 @@ import { getErrorMessage } from '../../utils/error';
 const CODE_LIFETIME = 60;
 
 // TODO: BE đang bắt buộc counterId và userId khi cấp số (đáng lẽ BE tự chọn quầy).
-// Tạm dùng quầy và người dùng đang thử, gỡ đi khi BE sửa.
-const TEMP_COUNTER_ID = 5;
-const TEMP_USER_ID = 4;
+// Tạm dùng quầy đang thử, gỡ đi khi BE sửa.
+const TEMP_COUNTER_ID = 1;
+
+// Lấy userId từ token đăng nhập, không có thì dùng 4 (admin_01) để thử
+const getUserIdFromToken = (): number => {
+    try {
+        const token = localStorage.getItem('accessToken') ?? '';
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        return Number(payload?.UserId) || 4;
+    } catch {
+        return 4;
+    }
+};
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomCode = () => String(Math.floor(100000 + Math.random() * 900000));
@@ -87,7 +97,7 @@ export const kioskService = {
     // TODO: BE chưa có API chờ xác nhận ghép nối
     async waitForConfirm(): Promise<string> {
         await delay(3000);
-        return 'KSK-001';
+        return 'DEV001';
     },
 
     // Đăng nhập thiết bị bằng deviceId + mã 6 số (POST /api/Device/login)
@@ -124,7 +134,7 @@ export const kioskService = {
             const res = await axios.post<TicketReceiptDto>(
                 `/api/Kiosk/ticket/${serviceId}`,
                 null,
-                { params: { counterId: TEMP_COUNTER_ID, userId: TEMP_USER_ID } },
+                { params: { counterId: TEMP_COUNTER_ID, userId: getUserIdFromToken() } },
             );
             const t = res.data;
             return {

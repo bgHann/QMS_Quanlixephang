@@ -27,6 +27,16 @@ async function request<T>(fn: () => Promise<T>): Promise<T> {
     }
 }
 
+// Kết quả của play-audio
+interface AudioCallEventDto {
+    counterId: number;
+    counterName?: string | null;
+    ticketNumber?: string | null;
+    audioFiles?: string[] | null;
+    readingSpeed: number;
+    repeatCount: number;
+}
+
 // ===== Kiểu dữ liệu BE trả về =====
 interface CounterDto {
     id: string | number;
@@ -91,6 +101,7 @@ const HISTORY_RESULT_MAP: Record<string, HistoryResult> = {
     ABSENT: 'ABSENT',
     SKIPPED: 'ABSENT',
 };
+
 // TODO: BE đang trả "Idle" cho mọi dòng, chờ BE sửa
 const toHistoryResult = (r: string): HistoryResult =>
     HISTORY_RESULT_MAP[(r ?? '').toUpperCase()] ?? (r as HistoryResult);
@@ -107,6 +118,7 @@ const toCalled = (d: CalledTicketDto): QueueTicket => {
         audioSequence: d.audioSequence ?? [],
     };
 };
+
 // BE có thể trả một đối tượng, một mảng, hoặc mảng nằm trong tickets/items/data
 const toCalledList = (data: unknown): QueueTicket[] => {
     if (Array.isArray(data)) return data.map(toCalled);
@@ -115,19 +127,28 @@ const toCalledList = (data: unknown): QueueTicket[] => {
         for (const key of ['tickets', 'items', 'data']) {
             if (Array.isArray(obj[key])) return (obj[key] as CalledTicketDto[]).map(toCalled);
         }
-        if ('sttId' in obj || 'ticketNumber' in obj || 'id' in obj) return [toCalled(obj as CalledTicketDto)];
+        if ('sttId' in obj || 'ticketNumber' in obj || 'id' in obj) {
+            return [toCalled(obj as CalledTicketDto)];
+        }
     }
     return [];
 };
 
-// Lấy số chờ tiếp nhận cũ nhất, dùng làm sttId bắt đầu khi gọi nhiều số
-// TODO: hỏi BE sttId của queue/call có nghĩa là gì (số bắt đầu hay số cụ thể?)
-async function pickStartSttId(counterId: string): Promise<string> {
+// Ưu tiên số người dùng đang chọn (nếu có và đang Waiting), nếu không thì lấy số chờ cũ nhất
+async function pickStartSttId(counterId: string, preferredSttId?: string): Promise<string> {
     const res = await axios.get<PageResult<QueueTicketDto>>(
         `/api/Counters/${counterId}/queue/tickets/filter`,
-        { params: { status: 'WAITING_ACCEPT', page: 1, pageSize: 100 } },
+        { params: { status: 'Waiting', page: 1, pageSize: 100 } },
     );
     if (res.data.items.length === 0) throw new Error('Không còn số chờ để gọi');
+
+    if (preferredSttId) {
+        const matched = res.data.items.find(
+            (t) => t.id === preferredSttId || t.number === preferredSttId,
+        );
+        if (matched) return matched.id;
+    }
+
     const oldest = [...res.data.items].sort((a, b) => a.issuedAt.localeCompare(b.issuedAt))[0];
     return oldest.id;
 }
@@ -202,22 +223,12 @@ export const counterService = {
 
     // ===== Hành động =====
 
-    // Gọi 1 số: POST tickets/call (không body). Gọi nhiều số: POST queue/call { sttId, count }
-    async callBatch(counterId: string, count: number): Promise<QueueTicket[]> {
+    // Gọi nhiều số / gọi số có chọn trước: POST queue/call { sttId, count }
+    async callBatch(counterId: string, count: number, startSttId?: string): Promise<QueueTicket[]> {
         return request(async () => {
-            let data: unknown;
-            if (count <= 1) {
-                const res = await axios.post(`/api/counters/${counterId}/tickets/call`, null, {
-                    params: userParams(),
-                });
-                data = res.data;
-            } else {
-                const sttId = await pickStartSttId(counterId);
-                const res = await axios.post(`/api/Counters/${counterId}/queue/call`, { sttId, count });
-                data = res.data;
-            }
-            console.log('[callBatch] phản hồi của BE:', data); // tạm, để kiểm tra dữ liệu thật
-            const tickets = toCalledList(data);
+            const sttId = await pickStartSttId(counterId, startSttId);
+            const res = await axios.post(`/api/Counters/${counterId}/queue/call`, { sttId, count });
+            const tickets = toCalledList(res.data);
             if (tickets.length === 0) throw new Error('BE không trả về số vừa gọi');
             return tickets;
         });
@@ -241,16 +252,22 @@ export const counterService = {
         });
     },
 
-    // Gọi lại một số, trả về danh sách file âm thanh để phát (nếu BE có trả)
-    async recallTicket(counterId: string, ticketId: string): Promise<string[]> {
+    // Lấy danh sách file âm thanh của một số để phát (dùng cho gọi số và gọi lại)
+    async getAudio(counterId: string, ticket: { id: string; number: string }): Promise<string[]> {
         return request(async () => {
-            const res = await axios.post(
-                `/api/counters/${counterId}/tickets/${encodeURIComponent(ticketId)}/recall`,
-                null,
-                { params: userParams() },
+            const body = { sttId: ticket.id, ticketNumber: ticket.number, repeatCount: 1 };
+            const res = await axios.post<AudioCallEventDto>(
+                `/api/v1/dsp/counters/${counterId}/play-audio`,
+                body,
+                { params: body },
             );
-            return toCalledList(res.data)[0]?.audioSequence ?? [];
+            return res.data.audioFiles ?? [];
         });
+    },
+
+    // Gọi lại = phát lại âm thanh của số đó
+    async recallTicket(counterId: string, ticket: { id: string; number: string }): Promise<string[]> {
+        return counterService.getAudio(counterId, ticket);
     },
 
     // Đóng / Mở quầy (trả về câu thông báo của BE)
@@ -280,5 +297,4 @@ export const counterService = {
             await axios.post(`/api/counters/${counterId}/session/close`, null, { params: userParams() });
         });
     },
-
 };

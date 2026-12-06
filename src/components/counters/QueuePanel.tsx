@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Key } from 'react';
 import { DatePicker, Input, Select, Table, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { CalendarOutlined, EditOutlined, InfoCircleOutlined, SearchOutlined } from '@ant-design/icons';
@@ -19,9 +18,11 @@ interface Props {
     serviceName: string;
     stats: QueueStats | null;
     refreshKey: number;
+    selectedId?: string; // vé đang chọn (do trang cha giữ)
+    onSelect: (id: string | undefined) => void;
 }
 
-export default function QueuePanel({ counterId, serviceName, stats, refreshKey }: Props) {
+export default function QueuePanel({ counterId, serviceName, stats, refreshKey, selectedId, onSelect }: Props) {
     const [keyword, setKeyword] = useState('');
     const [debounced, setDebounced] = useState('');
     const [status, setStatus] = useState<QueueStatus | undefined>();
@@ -34,7 +35,7 @@ export default function QueuePanel({ counterId, serviceName, stats, refreshKey }
     const [items, setItems] = useState<QueueTicket[]>([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(false);
-    const [selectedKeys, setSelectedKeys] = useState<Key[]>([]);
+
 
     const reqId = useRef(0);
 
@@ -168,7 +169,12 @@ export default function QueuePanel({ counterId, serviceName, stats, refreshKey }
                     dataSource={items}
                     loading={loading}
                     pagination={false}
-                    rowSelection={{ selectedRowKeys: selectedKeys, onChange: (keys) => setSelectedKeys(keys) }}
+                    onRow={(record) => ({ onClick: () => onSelect(record.id) })}
+                    rowSelection={{
+                        type: 'radio',
+                        selectedRowKeys: selectedId ? [selectedId] : [],
+                        onChange: (keys) => onSelect(keys[0] as string | undefined),
+                    }}
                 />
             </div>
 
