@@ -1,9 +1,8 @@
+import { useEffect, useState } from "react";
 import { Button, Modal } from "antd";
 
 import { DEVICE_TYPE, DEVICE_AVAILABILITY } from "../../constants/enums";
-
-import { deviceServiceNamesMock } from "../../mock/devices.mock";
-
+import { serviceService } from "../../api/services/serviceService";
 import type { AddDeviceFormValues } from "./AddDeviceModal";
 
 import styles from "./DeviceInfoModal.module.css";
@@ -19,6 +18,7 @@ const deviceTypeLabels: Record<string, string> = {
   [DEVICE_TYPE.MAIN_DISPLAY]: "Màn hình trung tâm",
   [DEVICE_TYPE.COUNTER_DISPLAY]: "Màn hình quầy",
   [DEVICE_TYPE.RATING_DEVICE]: "Thiết bị đánh giá",
+  Speaker: "Loa",
 };
 
 export default function DeviceInfoModal({
@@ -26,10 +26,40 @@ export default function DeviceInfoModal({
   device,
   onClose,
 }: DeviceInfoModalProps) {
+  const [serviceNameMap, setServiceNameMap] = useState<Record<string, string>>(
+    {},
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+
+    const loadServices = async () => {
+      try {
+        const res = await serviceService.getList({ page: 1, pageSize: 1000 });
+        if (!active) return;
+        const map: Record<string, string> = {};
+        for (const svc of res.items) {
+          map[svc.serviceCode] = svc.serviceName;
+          map[svc.serviceId] = svc.serviceName;
+          map[svc.serviceName] = svc.serviceName;
+        }
+        setServiceNameMap(map);
+      } catch {
+        // Fallback to raw IDs if service lookup fails
+      }
+    };
+
+    void loadServices();
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
   if (!device) return null;
 
   const serviceNames = (device.serviceIds ?? []).map(
-    (serviceId) => deviceServiceNamesMock[serviceId] ?? serviceId,
+    (serviceId) => serviceNameMap[serviceId] ?? serviceId,
   );
 
   const isAvailable = device.availability === DEVICE_AVAILABILITY.AVAILABLE;

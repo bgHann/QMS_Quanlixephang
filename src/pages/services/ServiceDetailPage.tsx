@@ -25,6 +25,7 @@ export default function ServiceDetailPage() {
   const { serviceId } = useParams<{ serviceId: string }>();
 
   const [service, setService] = useState<Service | null>(null);
+  const [counterMap, setCounterMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   useEffect(() => {
@@ -34,10 +35,14 @@ export default function ServiceDetailPage() {
       setLoading(true);
 
       try {
-        const result = await serviceService.getById(serviceId ?? "");
+        const [result, counters] = await Promise.all([
+          serviceService.getById(serviceId ?? ""),
+          serviceService.getAllCounterMap(),
+        ]);
 
         if (active) {
           setService(result);
+          setCounterMap(counters);
         }
       } catch {
         if (active) {
@@ -141,7 +146,9 @@ export default function ServiceDetailPage() {
             <span className={styles.infoLabel}>Quầy thực hiện:</span>
             <span className={styles.infoValue}>
               {service.counterIds.length
-                ? serviceService.getCounterNames(service.counterIds).join(", ")
+                ? serviceService
+                    .getCounterNames(service.counterIds, counterMap)
+                    .join(", ")
                 : "Chưa phân quầy"}
             </span>
           </div>

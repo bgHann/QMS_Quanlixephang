@@ -71,12 +71,14 @@ export default function AddServicePage() {
 
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [loadingService, setLoadingService] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const [form] = Form.useForm<AddServiceFormValues>();
   const [imageFiles, setImageFiles] = useState<UploadFile[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const handleFinish = async (values: AddServiceFormValues) => {
+    setSubmitting(true);
     try {
       // ===== CHUẨN HÓA LỊCH XỬ LÝ =====
       const schedule: ServiceSchedule = {};
@@ -152,6 +154,8 @@ export default function AddServicePage() {
             : "Không thể thêm dịch vụ. Vui lòng thử lại.";
 
       message.error(errorMessage);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -444,6 +448,7 @@ export default function AddServicePage() {
           <Button
             htmlType="submit"
             type="primary"
+            loading={submitting}
             className={styles.confirmButton}
           >
             Xác nhận

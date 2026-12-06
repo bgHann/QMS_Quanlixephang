@@ -12,7 +12,6 @@ import {
   Space,
   Input,
   Select,
-  Modal,
 } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 import type { TableColumnsType } from "antd";
@@ -30,6 +29,7 @@ import DeviceToolbar from "../../components/devices/DeviceToolbar";
 
 import type { Device } from "../../types/device";
 import { deviceService } from "../../api/services/deviceService";
+import { serviceService } from "../../api/services/serviceService";
 
 import VolumeModal from "../../components/devices/VolumeModal";
 import DeviceCodeModal from "../../components/devices/DeviceCodeModal";
@@ -69,6 +69,10 @@ export default function DeviceListPage() {
 
   const [loginTargetDevice, setLoginTargetDevice] = useState<Device | null>(
     null,
+  );
+  const [pendingLoginCode, setPendingLoginCode] = useState("");
+  const [serviceNameMap, setServiceNameMap] = useState<Record<string, string>>(
+    {},
   );
 
   // Trạng thái đóng/mở Popup Thêm thiết bị
@@ -126,6 +130,32 @@ export default function DeviceListPage() {
     setLoginTargetDevice(record);
     setDeviceCodeModalOpen(true);
   };
+
+  // Lấy danh sách dịch vụ để ánh xạ tên hiển thị
+  useEffect(() => {
+    let active = true;
+
+    const fetchServiceMap = async () => {
+      try {
+        const res = await serviceService.getList({ page: 1, pageSize: 1000 });
+        if (!active) return;
+        const map: Record<string, string> = {};
+        for (const svc of res.items) {
+          map[svc.serviceCode] = svc.serviceName;
+          map[svc.serviceId] = svc.serviceName;
+          map[svc.serviceName] = svc.serviceName;
+        }
+        setServiceNameMap(map);
+      } catch {
+        // Bỏ qua nếu không tải được danh sách dịch vụ
+      }
+    };
+
+    void fetchServiceMap();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Lấy dữ liệu thiết bị
 
@@ -286,7 +316,10 @@ export default function DeviceListPage() {
       width: 497,
 
       render: (serviceIds: string[]) => {
-        const serviceNames = deviceService.getServiceNames(serviceIds);
+        const serviceNames = deviceService.getServiceNames(
+          serviceIds,
+          serviceNameMap,
+        );
 
         const displayText = serviceNames.join(", ");
 
@@ -494,23 +527,31 @@ export default function DeviceListPage() {
       <VolumeModal
         open={volumeModalOpen}
         deviceNames={volumeTargetDevices.map((device) => device.deviceCode)}
-        initialVolume={50}
+        initialVolume={volumeTargetDevices[0]?.volume ?? 50}
         onCancel={() => {
           setVolumeModalOpen(false);
         }}
-        onConfirm={(volume) => {
-          console.log(
-            "Thiết bị điều chỉnh âm lượng:",
-            volumeTargetDevices.map((device) => device.deviceCode),
-          );
+        onConfirm={async (volume) => {
+          if (volumeTargetDevices.length === 0) {
+            setVolumeModalOpen(false);
+            return;
+          }
 
-          console.log("Mức âm lượng được chọn:", volume);
-
-          setVolumeModalOpen(false);
-
-          message.info(
-            "Đã ghi nhận mức âm lượng. Chưa cập nhật lên thiết bị thật.",
-          );
+          try {
+            await deviceService.updateVolume(
+              volumeTargetDevices.map((device) => device.deviceId),
+              volume,
+            );
+            setVolumeModalOpen(false);
+            setRefreshKey((current) => current + 1);
+            message.success("Đã cập nhật âm lượng thiết bị thành công");
+          } catch (error) {
+            const errorMessage =
+              error instanceof Error
+                ? error.message
+                : "Không thể cập nhật âm lượng thiết bị";
+            message.error(errorMessage);
+          }
         }}
       />
       <DeviceCodeModal
@@ -518,18 +559,15 @@ export default function DeviceListPage() {
         onCancel={() => {
           setDeviceCodeModalOpen(false);
           setLoginTargetDevice(null);
+          setPendingLoginCode("");
         }}
         onConfirm={(code) => {
-          // Chỉ chuyển popup để kiểm tra giao diện.
-          // TODO: Xác thực mã với API trước khi cho phép đăng nhập.
           if (code.length !== 6) {
             return;
           }
 
-          // Đóng Popup Nhập mã thiết bị
+          setPendingLoginCode(code);
           setDeviceCodeModalOpen(false);
-
-          // Mở Popup Xác nhận đăng nhập
           setLoginConfirmModalOpen(true);
         }}
       />
@@ -547,27 +585,38 @@ export default function DeviceListPage() {
         onCancel={() => {
           setLoginConfirmModalOpen(false);
           setLoginTargetDevice(null);
+          setPendingLoginCode("");
         }}
         onReject={() => {
           setLoginConfirmModalOpen(false);
           setLoginTargetDevice(null);
+          setPendingLoginCode("");
         }}
-        onLogin={() => {
+        onLogin={async () => {
           if (!loginTargetDevice) {
             message.error("Không xác định được thiết bị cần đăng nhập");
             return;
           }
 
-          console.log(
-            "Yêu cầu đăng nhập thiết bị:",
-            loginTargetDevice.deviceId,
-          );
-
-          // TODO: Kết nối API xác thực và đăng nhập thiết bị
-          message.info("Chức năng đăng nhập thiết bị chưa được kết nối API.");
-
-          setLoginConfirmModalOpen(false);
-          setLoginTargetDevice(null);
+          try {
+            await deviceService.loginDevice(
+              loginTargetDevice.deviceCode || loginTargetDevice.deviceId,
+              pendingLoginCode,
+            );
+            message.success(
+              `Đăng nhập thiết bị ${loginTargetDevice.deviceCode} thành công`,
+            );
+            setLoginConfirmModalOpen(false);
+            setLoginTargetDevice(null);
+            setPendingLoginCode("");
+            setRefreshKey((current) => current + 1);
+          } catch (error) {
+            const errorMessage =
+              error instanceof Error
+                ? error.message
+                : "Không thể đăng nhập thiết bị";
+            message.error(errorMessage);
+          }
         }}
       />
       <AddDeviceModal
@@ -630,24 +679,18 @@ export default function DeviceListPage() {
           if (deleteTargetIds.length === 0) return;
 
           try {
-            const results = await Promise.allSettled(
-              deleteTargetIds.map((id) => deviceService.deleteById(id)),
-            );
+            const deletedCount = await deviceService.deleteMany(deleteTargetIds);
 
-            const deletedIds = deleteTargetIds.filter((_, index) => {
-              const result = results[index];
-
-              return result.status === "fulfilled" && result.value === true;
-            });
-
-            if (deletedIds.length === 0) {
+            if (deletedCount === 0) {
               message.error("Không có thiết bị nào được xóa");
               return;
             }
 
             // Bỏ chọn những thiết bị đã xóa thành công
             setSelectedRowKeys((currentKeys) =>
-              currentKeys.filter((key) => !deletedIds.includes(String(key))),
+              currentKeys.filter(
+                (key) => !deleteTargetIds.includes(String(key)),
+              ),
             );
 
             // Đóng popup
@@ -658,18 +701,14 @@ export default function DeviceListPage() {
             setPage(1);
             setRefreshKey((current) => current + 1);
 
-            if (deletedIds.length === results.length) {
-              message.success(
-                `Đã xóa ${deletedIds.length} thiết bị khỏi dữ liệu mock`,
-              );
-            } else {
-              message.warning(
-                `Đã xóa ${deletedIds.length}/${results.length} thiết bị`,
-              );
-            }
+            message.success(`Đã xóa ${deletedCount} thiết bị thành công`);
           } catch (error) {
             console.error("Lỗi xóa thiết bị:", error);
-            message.error("Không thể xóa thiết bị");
+            message.error(
+              error instanceof Error
+                ? error.message
+                : "Không thể xóa thiết bị",
+            );
           }
         }}
       />
@@ -714,11 +753,15 @@ export default function DeviceListPage() {
             setRefreshKey((current) => current + 1);
 
             message.success(
-              `Đã cập nhật thiết bị ${updatedDevice.deviceCode} trong dữ liệu mock`,
+              `Đã cập nhật thiết bị ${updatedDevice.deviceCode} thành công`,
             );
           } catch (error) {
             console.error("Lỗi cập nhật thiết bị:", error);
-            message.error("Có lỗi xảy ra khi cập nhật thiết bị");
+            message.error(
+              error instanceof Error
+                ? error.message
+                : "Có lỗi xảy ra khi cập nhật thiết bị",
+            );
           }
         }}
       />
