@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import styles from './Login.module.css';
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import styles from "./Login.module.css";
+import { login } from "../../../api/services/authService";
 import {
   LockKeyhole,
   User,
@@ -8,24 +9,26 @@ import {
   EyeOff,
   AlertTriangle,
   AlertCircle,
-} from 'lucide-react';
-import AuthLayout from '../../../components/AuthLayout/AuthLayout';
-import { ROUTES } from '../../../constants/routes';
+} from "lucide-react";
+import AuthLayout from "../../../components/AuthLayout/AuthLayout";
+import { ROUTES } from "../../../constants/routes";
 
 const Login = () => {
   const navigate = useNavigate();
+
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (localStorage.getItem('accessToken')) {
+    if (localStorage.getItem("accessToken")) {
       navigate(ROUTES.DASHBOARD, { replace: true });
     }
   }, [navigate]);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!username.trim() || !password) {
@@ -33,9 +36,26 @@ const Login = () => {
       return;
     }
 
+    const loginData = {
+      userName: username.trim(),
+      password: password,
+    };
+
     setError("");
-    localStorage.setItem('accessToken', `demo-token-${username.trim()}`);
-    navigate(ROUTES.DASHBOARD, { replace: true });
+    setLoading(true);
+
+    try {
+      const res = await login(loginData);
+
+      localStorage.setItem("accessToken", res.token);
+
+      navigate(ROUTES.DASHBOARD, { replace: true });
+    } catch (error) {
+      console.error("Login failed:", error);
+      setError("Tên đăng nhập hoặc mật khẩu không đúng");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -116,8 +136,12 @@ const Login = () => {
           )}
 
           {/* Nút Đăng nhập */}
-          <button type="submit" className={styles.loginButton}>
-            Đăng nhập
+          <button
+            type="submit"
+            className={styles.loginButton}
+            disabled={loading}
+          >
+            {loading ? "Đang đăng nhập..." : "Đăng nhập"}
           </button>
 
           {/* Liên kết Quên mật khẩu */}

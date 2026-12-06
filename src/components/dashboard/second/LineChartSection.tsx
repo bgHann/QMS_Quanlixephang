@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   AreaChart,
   Area,
@@ -9,64 +9,52 @@ import {
   CartesianGrid,
 } from "recharts";
 import { Calendar, ChevronDown } from "lucide-react";
+import type { LineChartPoint, TimeFilterMode } from "../../../types/dashbroad";
 import styles from "./LineChartSection.module.css";
 
-export interface LineChartPoint {
-  time: string;
-  value: number;
-  [key: string]: any; // thêm dòng này để recharts không báo lỗi gạch đỏ data
+// khai báo props nhận từ component cha
+interface LineChartSectionProps {
+  data: LineChartPoint[];
+  isLoading: boolean;
+  timeFilter: TimeFilterMode;
+  onFilterChange: (filter: TimeFilterMode) => void;
+  fromDate: string;
+  toDate: string;
+  onFromDateChange: (date: string) => void;
+  onToDateChange: (date: string) => void;
 }
-
-// các kiểu mốc thời gian lọc
-export type TimeFilterMode = "Giờ" | "Ngày" | "Tuần" | "Tháng";
-
-// khai báo props cho component (đã sẵn sàng để nhận api từ cha truyền xuống)
-export interface LineChartSectionProps {
-  data?: LineChartPoint[];
-  isLoading?: boolean;
-  onFilterChange?: (filter: TimeFilterMode) => void;
-}
-
-// mock
-const defaultData: LineChartPoint[] = [
-  { time: "Figma", value: 3800 },
-  { time: "Sketch", value: 4100 },
-  { time: "XD", value: 3600 },
-  { time: "PS", value: 6040 },
-  { time: "AI", value: 3800 },
-  { time: "CorelDRAW", value: 4100 },
-  { time: "InDesign", value: 3900 },
-];
 
 export default function LineChartSection({
-  data = defaultData,
-  isLoading = false,
+  data,
+  isLoading,
+  timeFilter,
   onFilterChange,
+  fromDate,
+  toDate,
+  onFromDateChange,
+  onToDateChange,
 }: LineChartSectionProps) {
-  // lưu mốc thời gian đang chọn
-  const [filterMode, setFilterMode] = useState<TimeFilterMode>("Giờ");
-
-  // hàm bắt sự kiện khi người dùng chọn lọc
+  // xử lí khi người dùng thay đổi bộ lọc
   const handleFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newMode = e.target.value as TimeFilterMode;
-    setFilterMode(newMode);
-    // báo ngược lên component cha nếu có truyền hàm xuống
-    if (onFilterChange) {
-      onFilterChange(newMode);
-    }
+    onFilterChange(newMode);
+  };
+  // định dạng ngày hiển thị
+  const formatDate = (date: string) => {
+    if (!date) return "";
+
+    const [year, month, day] = date.split("-");
+    return `${day}/${month}/${year}`;
   };
 
-  // vẽ chấm tròn viền xanh ruột trắng và cái nhãn 6040 trên đỉnh
+  // vẽ chấm tròn trên đường biểu đồ
   const renderCustomDot = (props: any) => {
-    const { cx, cy, payload } = props;
-    if (!cx || !cy) return null;
+    const { cx, cy } = props;
 
-    // kiểm tra điểm cao nhất ở mốc ps
-    const isHighestPoint = payload.value === 6040 || payload.time === "PS";
+    if (cx == null || cy == null) return null;
 
     return (
-      <g key={`dot-${payload.time}`}>
-        {/* chấm tròn ruột trắng viền xanh */}
+      <g>
         <circle
           cx={cx}
           cy={cy}
@@ -75,33 +63,6 @@ export default function LineChartSection({
           stroke="#5185f7"
           strokeWidth={1.5}
         />
-
-        {/* nhãn số 6040 nổi lên trên đỉnh */}
-        {isHighestPoint && (
-          <g>
-            <rect
-              x={cx - 26}
-              y={cy - 30}
-              width={52}
-              height={22}
-              rx={4}
-              fill="#ffffff"
-              stroke="#8979FF"
-              strokeWidth={1}
-              style={{ filter: "drop-shadow(0px 2px 4px rgba(0, 0, 0, 0.08))" }}
-            />
-            <text
-              x={cx}
-              y={cy - 15}
-              textAnchor="middle"
-              fill="#374151"
-              fontSize={12}
-              fontWeight="600"
-            >
-              {payload.value.toLocaleString()}
-            </text>
-          </g>
-        )}
       </g>
     );
   };
@@ -116,29 +77,53 @@ export default function LineChartSection({
           {/* ô chọn giờ ngày tuần tháng */}
           <div className={styles.selectWrapper}>
             <select
-              value={filterMode}
+              value={timeFilter}
               onChange={handleFilterChange}
               className={styles.select}
             >
-              <option value="Giờ">Giờ</option>
-              <option value="Ngày">Ngày</option>
-              <option value="Tuần">Tuần</option>
-              <option value="Tháng">Tháng</option>
+              <option value="Gio">Giờ</option>
+              <option value="Ngay">Ngày</option>
+              <option value="Tuan">Tuần</option>
+              <option value="Thang">Tháng</option>
             </select>
-            <ChevronDown className={styles.selectArrow} size={14} />
-          </div>
 
+            <ChevronDown className={styles.selectArrow} size={20} />
+          </div>
           {/* khung chọn khoảng ngày */}
           <div className={styles.dateRange}>
-            <div className={styles.dateBox}>
-              <span>10/10/2021</span>
-              <Calendar className={styles.calendarIcon} size={13} />
-            </div>
+            {/* ngày bắt đầu */}
+            <label className={styles.dateBox}>
+              <span className={styles.dateText}>{formatDate(fromDate)}</span>
+
+              <Calendar className={styles.calendarIcon} size={20} />
+
+              <input
+                type="date"
+                value={fromDate}
+                max={toDate}
+                onChange={(e) => onFromDateChange(e.target.value)}
+                className={styles.dateInput}
+                aria-label="ngày bắt đầu"
+              />
+            </label>
+
             <span className={styles.separator}>&gt;</span>
-            <div className={styles.dateBox}>
-              <span>19/10/2021</span>
-              <Calendar className={styles.calendarIcon} size={13} />
-            </div>
+
+            {/* ngày kết thúc */}
+            <label className={styles.dateBox}>
+              <span className={styles.dateText}>{formatDate(toDate)}</span>
+
+              <Calendar className={styles.calendarIcon} size={20} />
+
+              <input
+                type="date"
+                value={toDate}
+                min={fromDate}
+                onChange={(e) => onToDateChange(e.target.value)}
+                className={styles.dateInput}
+                aria-label="ngày kết thúc"
+              />
+            </label>
           </div>
         </div>
       </div>
@@ -147,28 +132,37 @@ export default function LineChartSection({
       <div className={styles.chartContainer}>
         {isLoading ? (
           <div className={styles.loadingText}>đang tải dữ liệu biểu đồ...</div>
+        ) : data.length === 0 ? (
+          <div className={styles.loadingText}>
+            không có dữ liệu trong khoảng thời gian này
+          </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
-              data={data as any[]}
-              margin={{ top: 35, right: 10, left: -25, bottom: 0 }}
+              data={data}
+              margin={{
+                top: 35,
+                right: 10,
+                left: -25,
+                bottom: 0,
+              }}
             >
-              {/* màu chuyển tiếp từ xanh lam sang trong suốt */}
+              {/* màu chuyển tiếp từ xanh sang trong suốt */}
               <defs>
                 <linearGradient id="blueGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#5185f7" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="#5185f7" stopOpacity={0.0} />
+                  <stop offset="100%" stopColor="#5185f7" stopOpacity={0} />
                 </linearGradient>
               </defs>
 
-              {/* đường kẻ ngang mờ mờ */}
+              {/* đường kẻ ngang */}
               <CartesianGrid
                 strokeDasharray="3 3"
                 vertical={false}
                 stroke="#f3f4f6"
               />
 
-              {/* trục hoành phía dưới */}
+              {/* trục thời gian */}
               <XAxis
                 dataKey="time"
                 stroke="#9ca3af"
@@ -177,15 +171,16 @@ export default function LineChartSection({
                 axisLine={{ stroke: "#e5e7eb" }}
               />
 
-              {/* trục tung bên trái */}
+              {/* trục số lượng */}
               <YAxis
                 stroke="#9ca3af"
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}
+                allowDecimals={false}
               />
 
-              {/* hộp thông tin khi rê chuột */}
+              {/* hiển thị số lượng khi rê chuột */}
               <Tooltip
                 content={({ active, payload }) => {
                   if (active && payload && payload.length) {
@@ -197,11 +192,12 @@ export default function LineChartSection({
                       </div>
                     );
                   }
+
                   return null;
                 }}
               />
 
-              {/* đường cong màu xanh và tô nền */}
+              {/* đường cong và phần nền biểu đồ */}
               <Area
                 type="monotone"
                 dataKey="value"
@@ -209,11 +205,10 @@ export default function LineChartSection({
                 strokeWidth={1}
                 fillOpacity={1}
                 fill="url(#blueGradient)"
-                filter="url(#areaGlow)"
-                dot={renderCustomDot}
+                dot={data.length <= 24 ? renderCustomDot : false}
                 activeDot={{
                   r: 5,
-                  fill: "#5185f7",
+                  fill: "#8979FF",
                   stroke: "#ffffff",
                   strokeWidth: 2,
                 }}
