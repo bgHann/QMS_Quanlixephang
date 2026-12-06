@@ -1,13 +1,18 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import AuthLayout from "../../../components/AuthLayout/AuthLayout";
 import styles from "./ForgotPassword.module.css";
 import { Mail, ArrowLeft, AlertCircle } from "lucide-react";
+import { forgotPassword } from "../../../api/services/authService";
 
 const ForgotPassword = () => {
+  const navigate = useNavigate();
+
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!email.trim()) {
@@ -16,28 +21,41 @@ const ForgotPassword = () => {
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
     if (!emailRegex.test(email)) {
       setError("Email không đúng định dạng");
       return;
     }
 
-    setError("");
+    try {
+      setError("");
+      setLoading(true);
 
-    // TODO: Gửi yêu cầu lấy lại mật khẩu tới API
-    console.log("Email reset:", email);
+      const res = await forgotPassword({ email });
+
+      console.log(res.message);
+
+      navigate("/SendEmail", {
+        state: { email },
+      });
+    } catch (error) {
+      setError("Không thể gửi mã OTP. Vui lòng thử lại.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <AuthLayout>
       <div className={styles.content}>
         <h1>Quên mật khẩu</h1>
+
         <p className={styles.description}>
-          Vui lòng cung cấp email đã đăng ký. Chúng tôi sẽ gửi liên kết bảo mật
-          để đặt lại mật khẩu của bạn.
+          Vui lòng cung cấp email đã đăng ký. Chúng tôi sẽ gửi mã OTP để xác
+          minh và đặt lại mật khẩu của bạn.
         </p>
 
         <form onSubmit={handleSubmit} noValidate>
-          {/* Ô nhập Email */}
           <div
             className={`${styles.inputWrapper} ${error ? styles.error : ""}`}
           >
@@ -45,6 +63,7 @@ const ForgotPassword = () => {
               className={error ? styles.iconError : styles.iconDefault}
               size={20}
             />
+
             <input
               type="email"
               placeholder="Nhập email..."
@@ -57,7 +76,6 @@ const ForgotPassword = () => {
             />
           </div>
 
-          {/* Dòng cảnh báo lỗi */}
           {error && (
             <div className={styles.errorMess}>
               <AlertCircle size={16} />
@@ -65,12 +83,10 @@ const ForgotPassword = () => {
             </div>
           )}
 
-          {/* Nút Tiếp tục */}
-          <button type="submit" className={styles.submitBtn}>
-            Tiếp tục
+          <button type="submit" className={styles.submitBtn} disabled={loading}>
+            {loading ? "Đang gửi..." : "Tiếp tục"}
           </button>
 
-          {/* Nút Quay lại đăng nhập */}
           <div className={styles.backLinkWrapper}>
             <a href="/login" className={styles.backLink}>
               <ArrowLeft size={16} />

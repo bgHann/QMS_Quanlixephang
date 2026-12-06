@@ -1,21 +1,13 @@
 import React from "react";
-import { ServiceRatio } from "../../../types/dashbroad";
+import type { ServiceRatio } from "../../../types/dashbroad";
 import { Pie, PieChart, ResponsiveContainer, Cell } from "recharts";
 import styles from "./ServicePieChart.module.css";
 
 interface ServicePieChartProps {
-  data?: ServiceRatio[];
+  data: ServiceRatio[];
 }
 
-const DEFAULT_DATA: ServiceRatio[] = [
-  { title: "Khám tim mạch", value: 275, color: "#FF9640" },
-  { title: "Khác", value: 90, color: "#F87171" },
-  { title: "Khám răng", value: 173, color: "#22C55E" },
-  { title: "Khám mũi họng", value: 187, color: "#3B82F6" },
-  { title: "Khám tai", value: 200, color: "#22D3EE" },
-];
-
-// Hàm v
+// hàm hiển thị tên dịch vụ bên trong biểu đồ
 const renderInnerLabel = ({
   cx,
   cy,
@@ -25,7 +17,7 @@ const renderInnerLabel = ({
   title,
 }: any) => {
   const RADIAN = Math.PI / 180;
-  // Tâm của chữ nằm ở vị trí 60% từ tâm hình tròn ra mép
+
   const radius = innerRadius + (outerRadius - innerRadius) * 0.6;
   const x = cx + radius * Math.cos(-midAngle * RADIAN);
   const y = cy + radius * Math.sin(-midAngle * RADIAN);
@@ -42,7 +34,6 @@ const renderInnerLabel = ({
       fontSize={9}
       fontWeight={600}
     >
-      {/* Tách từ để chữ tự rớt dòng, không bị tràn ra ngoài lát cắt */}
       {words.map((word: string, index: number) => (
         <tspan
           x={x}
@@ -56,7 +47,7 @@ const renderInnerLabel = ({
   );
 };
 
-const ServicePieChart = ({ data = DEFAULT_DATA }: ServicePieChartProps) => {
+const ServicePieChart = ({ data }: ServicePieChartProps) => {
   return (
     <div className={styles.container}>
       <h3 className={styles.title}>Tỷ lệ dịch vụ được sử dụng</h3>
@@ -64,7 +55,7 @@ const ServicePieChart = ({ data = DEFAULT_DATA }: ServicePieChartProps) => {
       <div className={styles.chartWrapper}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
-            {/* Lớp 1: Vẽ miếng bánh và chữ tên dịch vụ bên trong */}
+            {/* lớp 1: Biểu đồ và tên dịch vụ */}
             <Pie
               data={data}
               cx="50%"
@@ -87,7 +78,7 @@ const ServicePieChart = ({ data = DEFAULT_DATA }: ServicePieChartProps) => {
               ))}
             </Pie>
 
-            {/* Lớp 2: Vẽ đường chỉ dẫn (leader line) và con số bên ngoài */}
+            {/* lớp 2: Số lượng và đường chỉ dẫn */}
             <Pie
               data={data}
               cx="50%"

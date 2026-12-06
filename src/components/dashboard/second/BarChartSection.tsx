@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   BarChart,
   Bar,
@@ -19,6 +19,7 @@ import styles from "./BarChartSection.module.css";
 export interface BarChartSectionProps {
   data?: ServiceBarPoint[];
   isLoading?: boolean;
+  timeFilter: TimeFilterMode;
   onFilterChange?: (filter: TimeFilterMode) => void;
 }
 
@@ -34,23 +35,17 @@ const defaultData: ServiceBarPoint[] = [
 ];
 
 export default function BarChartSection({
-  data = defaultData,
+  data = [],
   isLoading = false,
+  timeFilter,
   onFilterChange,
 }: BarChartSectionProps) {
-  // lưu mốc thời gian đang chọn
-  const [filterMode, setFilterMode] = useState<TimeFilterMode>("Giờ");
-
   // bắt sự kiện người dùng đổi dropdown lọc
   const handleFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newMode = e.target.value as TimeFilterMode;
-    setFilterMode(newMode);
-    // báo ngược lên component cha để fetch api mới
-    if (onFilterChange) {
-      onFilterChange(newMode);
-    }
+    onFilterChange?.(newMode);
   };
-
+  console.log("timeFilter trong BarChartSection:", timeFilter);
   return (
     <div className={styles.card}>
       {/* thanh tiêu đề và nút lọc */}
@@ -59,14 +54,14 @@ export default function BarChartSection({
 
         <div className={styles.selectWrapper}>
           <select
-            value={filterMode}
+            value={timeFilter}
             onChange={handleFilterChange}
             className={styles.select}
           >
-            <option value="Giờ">Giờ</option>
-            <option value="Ngày">Ngày</option>
-            <option value="Tuần">Tuần</option>
-            <option value="Tháng">Tháng</option>
+            <option value="Gio">Giờ</option>
+            <option value="Ngay">Ngày</option>
+            <option value="Tuan">Tuần</option>
+            <option value="Thang">Tháng</option>
           </select>
           <ChevronDown className={styles.selectArrow} size={14} />
         </div>

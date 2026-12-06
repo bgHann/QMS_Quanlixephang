@@ -10,6 +10,9 @@ import {
 // Trang xác thực
 import Login from "./pages/auth/login/Login";
 import ForgotPassword from "./pages/auth/forgot/ForgotPassword";
+import SendEmail from "./pages/auth/forgot/SendEmail";
+import VerifyOtp from "./pages/auth/vetifyOtp/VetifyOtp";
+import ResetPassword from "./pages/auth/resetPassword/ResetPassword";
 
 // Layout chính
 import MainLayout from "./layouts/MainLayout";
@@ -26,27 +29,27 @@ import RoleFormPage from "./pages/settings/roles/RoleFormPage";
 import AccountListPage from "./pages/settings/accounts/AccountListPage";
 import LogoPage from "./pages/settings/logo/LogoPage";
 
-// Module Cấp số
+// Module cấp số
 import TicketListPage from "./pages/tickets/TicketListPage";
 import TicketRulePage from "./pages/tickets/TicketRulePage";
 
-// Module Thiết bị
+// Module thiết bị
 import DeviceListPage from "./pages/devices/DeviceListPage";
 import DeviceDetailPage from "./pages/devices/DeviceDetailPage";
 
-// Module Dịch vụ
+// Module dịch vụ
 import ServiceListPage from "./pages/services/ServiceListPage";
 import AddServicePage from "./pages/services/AddServicePage";
 import ServiceDetailPage from "./pages/services/ServiceDetailPage";
 
-// Module Quầy dịch vụ
+// Module quầy dịch vụ
 import CounterSelectPage from "./pages/counters/CounterSelectPage";
 import CounterWorkPage from "./pages/counters/CounterWorkPage";
 
 // Module Dashboard
 import DashboardPage from "./pages/dashboard/DashboardPage";
 
-// Module Đánh giá
+// Module đánh giá
 import ReviewListPage from "./pages/reviews/ReviewListPage";
 
 // Constants
@@ -79,6 +82,9 @@ function App() {
           path="/forgot-password"
           element={<ForgotPassword />}
         />
+        <Route path="/SendEmail" element={<SendEmail />} />
+        <Route path="/verify-otp" element={<VerifyOtp />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         {/* Các màn hình hiển thị độc lập */}
         <Route path="/display" element={<DisplayPage />} />
@@ -172,9 +178,7 @@ function App() {
             {/* Đường dẫn không tồn tại */}
             <Route
               path="*"
-              element={
-                <Navigate to={ROUTES.DASHBOARD} replace />
-              }
+              element={<Navigate to={ROUTES.DASHBOARD} replace />}
             />
           </Route>
 

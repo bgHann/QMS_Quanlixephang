@@ -1,61 +1,67 @@
-import { Avatar, Dropdown, Select, Space, message } from 'antd';
-import type { MenuProps } from 'antd';
-import { BellOutlined, DownOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
-import { ROUTES } from '../../constants/routes';
-import styles from './HeaderUser.module.css';
+import { Avatar, Dropdown, Select, Space, message } from "antd";
+import type { MenuProps } from "antd";
+import { BellOutlined, DownOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
+import { ROUTES } from "../../constants/routes";
+import styles from "./HeaderUser.module.css";
+import { decodeToken } from "../../utils/decodeToken";
 
 export default function HeaderUser() {
-    const navigate = useNavigate();
+  const navigate = useNavigate();
 
-    const handleLogout = () => {
-        try {
-            localStorage.removeItem('accessToken');
-        } catch {
-            // Trình duyệt chặn localStorage thì bỏ qua
-        }
-        message.success('Đã đăng xuất');
-        navigate(ROUTES.LOGIN, { replace: true });
-    };
+  const token = localStorage.getItem("accessToken");
+  const user = token ? decodeToken(token) : null;
 
-    const handleUserMenu: MenuProps['onClick'] = ({ key }) => {
-        if (key === 'profile') navigate(ROUTES.PROFILE);
-        if (key === 'logout') handleLogout();
-    };
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem("accessToken");
+    } catch {
+      // Trình duyệt chặn localStorage thì bỏ qua
+    }
+    message.success("Đã đăng xuất");
+    navigate(ROUTES.LOGIN, { replace: true });
+  };
 
-    return (
-        <Space size={20}>
-            <Select
-                defaultValue="vi"
-                variant="borderless"
-                options={[
-                    { value: 'vi', label: '🇻🇳 VIE' },
-                    { value: 'en', label: '🇬🇧 ENG' },
-                ]}
-            />
+  const handleUserMenu: MenuProps["onClick"] = ({ key }) => {
+    if (key === "profile") navigate(ROUTES.PROFILE);
+    if (key === "logout") handleLogout();
+  };
 
-            <BellOutlined className={styles.bellIcon} />
+  return (
+    <Space size={20}>
+      <Select
+        defaultValue="vi"
+        variant="borderless"
+        options={[
+          { value: "vi", label: "🇻🇳 VIE" },
+          { value: "en", label: "🇬🇧 ENG" },
+        ]}
+      />
 
-            <Dropdown
-                trigger={['click']}
-                placement="bottomRight"
-                menu={{
-                    items: [
-                        { key: 'profile', label: 'Xem Hồ Sơ' },
-                        { key: 'logout', label: 'Đăng Xuất', danger: true },
-                    ],
-                    onClick: handleUserMenu,
-                }}
-            >
-                <Space className={styles.userCard}>
-                    <Avatar>H</Avatar>
-                    <div className={styles.userInfo}>
-                        <div className={styles.userName}>Nguyễn Lê Bảo Hoàng Hà</div>
-                        <div className={styles.userRole}>Admin</div>
-                    </div>
-                    <DownOutlined className={styles.userArrow} />
-                </Space>
-            </Dropdown>
+      <BellOutlined className={styles.bellIcon} />
+
+      <Dropdown
+        trigger={["click"]}
+        placement="bottomRight"
+        menu={{
+          items: [
+            { key: "profile", label: "Xem Hồ Sơ" },
+            { key: "logout", label: "Đăng Xuất", danger: true },
+          ],
+          onClick: handleUserMenu,
+        }}
+      >
+        <Space className={styles.userCard}>
+          <Avatar>H</Avatar>
+          <div className={styles.userInfo}>
+            <div className={styles.userName}>
+              {user?.Username ?? "Nguyễn Hoàng Bảo"}
+            </div>
+            <div className={styles.userRole}>{user?.RoleId ?? "Admin"}</div>
+          </div>
+          <DownOutlined className={styles.userArrow} />
         </Space>
-    );
+      </Dropdown>
+    </Space>
+  );
 }

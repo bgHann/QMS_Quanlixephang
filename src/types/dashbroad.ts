@@ -8,11 +8,41 @@ export interface SumaryResponse {
   total: number;
   statuses: Status[];
 }
-// top card
+//top card
 export interface TopCardResponse {
   total: number;
-  percentage: number;
+  percentage?: number;
 }
+// kiểu trả về từ api=======================================================
+export interface TicketStatusResponse {
+  totalIssued: number;
+  totalWaiting: number;
+  totalUsed: number;
+  totalSkipped: number;
+}
+export interface ServicesSummaryReponse {
+  totalDevices: number;
+  totalServices: number;
+  totalTickets: number;
+  statusDeviceActive: number;
+  statusDeviceInactive: number;
+  statusServiceActive: number;
+  statusServiceInactive: number;
+  statusTicketIssued: number;
+  statusTicketUsed: number;
+  statusTicketSkipped: number;
+}
+export interface TicketTrendReponse {
+  percentIssued: number;
+  percentWaiting: number;
+  percentUsed: number;
+  percentSkipped: number;
+}
+export interface BySericeResponse {
+  serviceName: string;
+  count: number;
+}
+// ==========================================================================
 // tỷ lệ dịch vụ
 export interface ServiceRatio {
   title: string;
@@ -34,7 +64,7 @@ export interface LineChartPoint {
   [key: string]: any; //cho phép thêm các thuộc tính khác nếu cần
 }
 //thời gian
-export type TimeFilterMode = "Giờ" | "Ngày" | "Tuần" | "Tháng";
+
 // kiểu cho từng cột dịch vụ (stt cấp theo dịch vụ)
 export interface ServiceBarPoint {
   serviceName: string; // tên khoa: tim mạch, mũi họng...
@@ -42,9 +72,30 @@ export interface ServiceBarPoint {
   color?: string; // màu riêng nếu backend có trả về (tùy chọn)
   [key: string]: any; // để recharts không bị bắt bẻ type
 }
+export type TimeFilterMode = "Gio" | "Ngay" | "Tuan" | "Thang";
 
-// kiểu cho response trả về từ api cho biểu đồ cột
-export interface ServiceBarChartResponse {
-  filter: TimeFilterMode;
-  data: ServiceBarPoint[];
+// một dịch vụ trong mảng ratingBars của Backendcon
+export interface RatingBarApi {
+  serviceId: number;
+  serviceName: string;
+  averageRating: number;
+}
+
+// một dịch vụ trong mảng serviceRatios của Backend
+export interface ServiceRatioApi {
+  serviceId: number;
+  serviceName: string;
+  totalUsed: number;
+}
+
+// dữ liệu thống kê trả về bên trong data
+export interface ServiceStatisticsData {
+  ratingBars: RatingBarApi[];
+  serviceRatios: ServiceRatioApi[];
+}
+
+// toàn bộ response từ API
+export interface ServiceStatisticsResponse {
+  success: boolean;
+  data: ServiceStatisticsData;
 }
