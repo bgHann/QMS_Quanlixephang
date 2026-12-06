@@ -6,14 +6,22 @@ import {
   Routes,
 } from "react-router-dom";
 
+// Trang xác thực
 import Login from "./pages/auth/login/Login";
 import ForgotPassword from "./pages/auth/forgot/ForgotPassword";
 import SendEmail from "./pages/auth/forgot/SendEmail";
 import VerifyOtp from "./pages/auth/vetifyOtp/VetifyOtp";
 import ResetPassword from "./pages/auth/resetPassword/ResetPassword";
 
+// Layout chính
 import MainLayout from "./layouts/MainLayout";
 
+// Các màn hình hiển thị độc lập
+import DisplayPage from "./pages/display/DisplayPage";
+import CallMonitorPage from "./pages/display/CallMonitorPage";
+import CounterDisplayPage from "./pages/display/CounterDisplayPage";
+
+// Module Cài đặt
 import RoleListPage from "./pages/settings/roles/RoleListPage";
 import RoleDetailPage from "./pages/settings/roles/RoleDetailPage";
 import RoleFormPage from "./pages/settings/roles/RoleFormPage";
@@ -41,14 +49,16 @@ import CounterWorkPage from "./pages/counters/CounterWorkPage";
 import KioskHomePage from "./pages/kiosk/home/KioskHomePage";
 import KioskLoginPage from "./pages/kiosk/login/KioskLoginPage";
 
-// dashboard
+// Module Dashboard
 import DashboardPage from "./pages/dashboard/DashboardPage";
 
 // module đánh giá
 import ReviewListPage from "./pages/reviews/ReviewListPage";
 
+// Constants
 import { ROUTES } from "./constants/routes";
 
+// Kiểm tra đăng nhập
 function ProtectedRoutes() {
   const accessToken = localStorage.getItem("accessToken");
 
@@ -63,8 +73,10 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Trang mặc định */}
         <Route path="/" element={<Navigate to={ROUTES.LOGIN} replace />} />
 
+        {/* Các trang xác thực */}
         <Route path={ROUTES.LOGIN} element={<Login />} />
 
         {/* quên mật khẩu */}
@@ -77,6 +89,15 @@ function App() {
         <Route path={ROUTES.KIOSK_LOGIN} element={<KioskLoginPage />} />
         <Route path={ROUTES.KIOSK} element={<KioskHomePage />} />
 
+        {/* Các màn hình hiển thị độc lập */}
+        <Route path="/display" element={<DisplayPage />} />
+        <Route path="/call-monitor" element={<CallMonitorPage />} />
+        <Route
+          path="/counter-display"
+          element={<CounterDisplayPage />}
+        />
+
+        {/* Các trang yêu cầu đăng nhập */}
         <Route element={<ProtectedRoutes />}>
           <Route element={<MainLayout />}>
             <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
