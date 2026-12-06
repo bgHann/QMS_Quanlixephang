@@ -16,7 +16,7 @@ import type {
 import type { PageResult } from "../../types/common";
 
 const API_BASE_URL =
-  process.env.REACT_APP_API_BASE_URL ?? "https://alta-api.local:5094";
+  process.env.REACT_APP_API_BASE_URL || "http://localhost:5201";
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -78,6 +78,27 @@ const computeTotalItems = (
     : totalPages * pageSize;
 };
 
+// ==================== API TYPES (dùng cho module khác) ====================
+
+export interface ApiService {
+  id: number;
+  serviceCode: string;
+  serviceName: string;
+  counterIds: string[];
+  status: string;
+  createdAt: string;
+  description?: string;
+  assignmentMethod?: string;
+  imageUrl?: string | null;
+}
+
+export interface ApiServicePageResult {
+  items: ApiService[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
 export interface ServicePageResult {
   items: Service[];
   page: number;
@@ -107,6 +128,8 @@ export interface ServiceHistoryListParams {
   toDate?: string;
 }
 
+// ==================== KIỂU DỮ LIỆU BE TRẢ VỀ (nội bộ) ====================
+
 interface ApiServiceScheduleDay {
   enabled?: boolean;
   startTime?: string | null;
@@ -114,7 +137,7 @@ interface ApiServiceScheduleDay {
   shiftIds?: string[] | null;
 }
 
-interface ApiService {
+interface ApiServiceRaw {
   id?: number;
   serviceId?: number | string;
   serviceCode?: string | null;
@@ -129,7 +152,7 @@ interface ApiService {
 }
 
 interface ApiServiceListResponse {
-  items?: ApiService[];
+  items?: ApiServiceRaw[];
   page?: number;
   pageSize?: number;
   total?: number;
@@ -236,7 +259,7 @@ const normalizeImageUrl = (raw?: string | null): string | undefined => {
   return `data:${mime};base64,${trimmed}`;
 };
 
-const mapApiService = (item: ApiService): Service => {
+const mapApiService = (item: ApiServiceRaw): Service => {
   const rawId = item.id ?? item.serviceId ?? "";
   return {
     serviceId: String(rawId),
@@ -292,7 +315,32 @@ const formatUtcDateStart = (date?: string): string | undefined =>
 const formatUtcDateEnd = (date?: string): string | undefined =>
   date ? `${date}T23:59:59Z` : undefined;
 
+// ==================== SERVICE SERVICE ====================
+
 export const serviceService = {
+  // Lấy danh sách dịch vụ đang hoạt động (dùng cho module cấp số)
+  getActiveApiServices: async (): Promise<ApiService[]> => {
+    try {
+      const res = await apiClient.get<ApiServicePageResult>(
+        "/api/Services/getAllServices",
+        { params: { page: 1, pageSize: 100 } },
+      );
+
+      if (!res.data || !Array.isArray(res.data.items)) {
+        throw new Error("Dữ liệu danh sách dịch vụ không hợp lệ.");
+      }
+
+      return res.data.items.filter(
+        (service) => service.status?.toLowerCase() === "active",
+      );
+    } catch (error) {
+      throw new Error(
+        extractApiErrorMessage(error, "Không thể tải danh sách dịch vụ"),
+      );
+    }
+  },
+
+  // Tạo dịch vụ
   create: async (values: ServiceCreateValues): Promise<Service> => {
     const serviceCode = values.serviceCode.trim();
     const serviceName = values.serviceName.trim();
@@ -309,7 +357,7 @@ export const serviceService = {
     }
 
     try {
-      const res = await apiClient.post<ApiService>("/api/Services/create", {
+      const res = await apiClient.post<ApiServiceRaw>("/api/Services/create", {
         serviceCode,
         serviceName,
         description,
@@ -328,6 +376,7 @@ export const serviceService = {
     }
   },
 
+  // Cập nhật dịch vụ
   update: async (
     serviceId: string,
     values: ServiceCreateValues,
@@ -341,7 +390,7 @@ export const serviceService = {
     }
 
     try {
-      const res = await apiClient.put<ApiService>(
+      const res = await apiClient.put<ApiServiceRaw>(
         `/api/Services/${encodeURIComponent(serviceId)}/edit`,
         {
           serviceCode,
@@ -365,6 +414,7 @@ export const serviceService = {
     }
   },
 
+  // Lấy danh sách dịch vụ (phân trang phía server)
   getList: async (
     params: ServiceListParams = {},
   ): Promise<ServicePageResult> => {
@@ -409,11 +459,12 @@ export const serviceService = {
     }
   },
 
+  // Lấy chi tiết dịch vụ
   getById: async (serviceId: string): Promise<Service | null> => {
     if (!serviceId) return null;
 
     try {
-      const res = await apiClient.get<ApiService>(
+      const res = await apiClient.get<ApiServiceRaw>(
         `/api/Services/${encodeURIComponent(serviceId)}`,
       );
       if (!res.data) return null;
@@ -428,6 +479,7 @@ export const serviceService = {
     }
   },
 
+  // Xóa nhiều dịch vụ
   deleteMany: async (serviceIds: string[]): Promise<number> => {
     const numericIds = Array.from(
       new Set(
