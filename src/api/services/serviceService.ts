@@ -1,9 +1,4 @@
 import axios from "axios";
-import {
-  apiClient,
-  computeTotalItems,
-  extractApiErrorMessage,
-} from "../apiClient";
 import { SERVICE_STATUS } from "../../types/service";
 import type {
   Service,
@@ -19,6 +14,69 @@ import type {
   ServiceHistoryStatus,
 } from "../../types/serviceHistory";
 import type { PageResult } from "../../types/common";
+
+const API_BASE_URL =
+  process.env.REACT_APP_API_BASE_URL ?? "https://alta-api.local:5094";
+
+const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: { "Content-Type": "application/json" },
+});
+
+apiClient.interceptors.request.use((config) => {
+  try {
+    const token = localStorage.getItem("accessToken");
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn localStorage
+  }
+  return config;
+});
+
+const extractApiErrorMessage = (error: unknown, fallback: string): string => {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as
+      | string
+      | { message?: string; title?: string; error?: string; errors?: Record<string, string[]> }
+      | undefined;
+
+    if (typeof data === "string" && data.trim()) {
+      const firstLine = data.split("\n")[0]?.trim();
+      const colonIdx = firstLine.indexOf(":");
+      return firstLine.startsWith("System.") && colonIdx !== -1
+        ? firstLine.slice(colonIdx + 1).trim()
+        : firstLine;
+    }
+
+    if (data && typeof data === "object") {
+      if (data.message) return data.message;
+      if (data.error) return data.error;
+      if (data.title) return data.title;
+      if (data.errors) {
+        const firstErr = Object.values(data.errors).flat()[0];
+        if (firstErr) return firstErr;
+      }
+    }
+
+    if (error.message) return error.message;
+  }
+
+  return error instanceof Error && error.message ? error.message : fallback;
+};
+
+const computeTotalItems = (
+  totalPages: number,
+  page: number,
+  pageSize: number,
+  itemCount: number,
+): number => {
+  if (!Number.isFinite(totalPages) || totalPages <= 0) return 0;
+  return page >= totalPages
+    ? (totalPages - 1) * pageSize + itemCount
+    : totalPages * pageSize;
+};
 
 export interface ServicePageResult {
   items: Service[];
