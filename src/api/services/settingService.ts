@@ -10,10 +10,7 @@ import type {
 
 // ===== Thiết lập hiển thị =====
 const DISPLAY_URL = '/alta-api/api/configs/display'; // tiền tố /alta-api: chờ BE xác nhận
-const USE_MOCK_DISPLAY = true;  // thiết lập hiển thị: chưa có API
-const USE_MOCK_AUDIO = false;   // thiết lập audio: đã có API
-// BE trả tên file ("bg1.png"), cần ghép thành đường dẫn ảnh.
-// TODO: hỏi BE ảnh được phục vụ ở thư mục nào (xem trong wwwroot của BE), rồi sửa IMAGE_BASE
+
 const IMAGE_BASE = '/';
 
 interface DisplayConfigDto {
@@ -24,6 +21,18 @@ interface DisplayConfigDto {
     toneColorHex: string | null;
     evaluationTemplateId: number;
 }
+const THEME_COLORS: ThemeColor[] = [
+    { name: 'Đỏ', hex: '#E53935' },
+    { name: 'Cam', hex: '#FF7506' },
+    { name: 'Vàng', hex: '#FBC02D' },
+    { name: 'Xanh lá', hex: '#43A047' },
+    { name: 'Xanh ngọc', hex: '#00ACC1' },
+    { name: 'Xanh dương', hex: '#1E88E5' },
+    { name: 'Chàm', hex: '#3949AB' },
+    { name: 'Tím', hex: '#8E24AA' },
+    { name: 'Hồng', hex: '#D81B60' },
+    { name: 'Xám', hex: '#546E7A' },
+];
 
 export interface DisplayFiles {
     background?: File;
@@ -71,8 +80,7 @@ export const settingService = {
     },
 
     async getThemeColors(): Promise<ThemeColor[]> {
-        const res = await axios.get<ThemeColor[]>(`${DISPLAY_URL}/colors`);
-        return res.data;
+        return THEME_COLORS;
     },
 
     // ===== Thiết lập audio (BE trả dữ liệu thẳng, không có lớp data.data) =====

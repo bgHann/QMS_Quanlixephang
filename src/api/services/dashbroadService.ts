@@ -10,8 +10,13 @@ import {
   TicketTrendReponse,
 } from "../../types/dashbroad";
 import { TicketStatus } from "../../types/ticket";
+
 export type ApiTimeFilter = "Gio" | "Ngay" | "Tuan" | "Thang";
 // bảng thống kê số lương stt cấp
+const authHeaders = (): HeadersInit => {
+  const token = localStorage.getItem("accessToken");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 async function getIssuedTicket(
   filter: string,
   fromDate: string,

@@ -4,6 +4,7 @@ import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 import '@ant-design/v5-patch-for-react-19';
+import './api/setupAxios';
 
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
