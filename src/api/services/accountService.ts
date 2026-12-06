@@ -1,84 +1,109 @@
 import axios from 'axios';
 import type { PageResult } from '../../types/common';
-import type { Account, AccountListParams, AccountQuery } from '../../types/account';
-import { accountsMock } from '../../mock/accounts.mock';
-import type { AccountCreateBody } from '../../types/account';
-import { rolesMock } from '../../mock/roles.mock';
+import type {
+  Account,
+  AccountCreateBody,
+  AccountUpdateBody,
+  AccountListParams,
+  AccountQuery,
+} from '../../types/account';
+import { ACCOUNT_STATUS } from '../../constants/enums';
+import type { AccountStatus } from '../../constants/enums';
+import { getErrorMessage } from '../../utils/error';
 
-const USE_MOCK = true; // đổi false khi backend sẵn sàng
-const delay = <T>(data: T, ms = 300) =>
-  new Promise<T>((resolve) => setTimeout(() => resolve(data), ms));
-
-let db: Account[] = [...accountsMock];
-
-// Lọc + phân trang dữ liệu giả (dùng chung cho 2 hàm lấy danh sách)
-function queryMock({ page = 1, pageSize = 10, keyword = '', status, roleId }: AccountQuery): PageResult<Account> {
-  const kw = keyword.trim().toLowerCase();
-  const filtered = db.filter(
-    (a) =>
-      (!roleId || a.roleId === roleId) &&
-      (!status || a.status === status) &&
-      (!kw || [a.username, a.fullName, a.phone, a.email].some((v) => v.toLowerCase().includes(kw))),
-  );
-  const start = (page - 1) * pageSize;
-  return { items: filtered.slice(start, start + pageSize), page, pageSize, total: filtered.length };
+// Gọi API, nếu lỗi thì ném lại đúng câu báo lỗi của BE
+async function request<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    throw new Error(getErrorMessage(error));
+  }
 }
+
+// Kiểu dữ liệu BE trả về (UserItemDto)
+interface UserDto {
+  userId: number;
+  fullName: string;
+  username: string;
+  email: string | null;
+  phone: string | null;
+  roleId: number;
+  roleName: string;
+  status: string;
+  isActive: boolean;
+}
+
+const toAccount = (u: UserDto): Account => ({
+  accountId: String(u.userId),
+  username: u.username,
+  fullName: u.fullName,
+  phone: u.phone ?? '',
+  email: u.email ?? '',
+  roleId: String(u.roleId),
+  roleName: u.roleName,
+  status: (u.status?.toUpperCase() === 'ACTIVE'
+    ? ACCOUNT_STATUS.ACTIVE
+    : ACCOUNT_STATUS.SUSPENDED) as AccountStatus,
+});
+
+const fetchUsers = async (params: Record<string, unknown>): Promise<PageResult<Account>> => {
+  const res = await axios.get<PageResult<UserDto>>('/api/v1/users', { params });
+  return { ...res.data, items: res.data.items.map(toAccount) };
+};
 
 export const accountService = {
   // Danh sách tất cả tài khoản (màn Quản lý tài khoản)
   async getList(query: AccountQuery = {}): Promise<PageResult<Account>> {
-    if (!USE_MOCK) {
-      const res = await axios.get('/api/v1/accounts', { params: query });
-      return res.data.data;
-    }
-    return delay(queryMock(query));
-  },
-  async create(body: AccountCreateBody): Promise<Account> {
-    if (!USE_MOCK) {
-      const res = await axios.post('/api/v1/accounts', body);
-      return res.data.data;
-    }
-    if (db.some((a) => a.username === body.username)) {
-      throw new Error('Tên đăng nhập đã tồn tại');
-    }
-    const account: Account = {
-      accountId: String(Date.now()),
-      username: body.username,
-      fullName: body.fullName,
-      phone: body.phone,
-      email: body.email,
-      status: body.status,
-      roleId: body.roleId,
-      roleName: rolesMock.find((r) => r.roleId === body.roleId)?.roleName ?? '',
-    };
-    db = [account, ...db];
-    return delay(account);
-  },
-
-  async changePassword(accountId: string, newPassword: string): Promise<void> {
-    if (!USE_MOCK) {
-      await axios.put(`/api/v1/accounts/${accountId}/password`, { newPassword });
-      return;
-    }
-    return delay(undefined);
+    return request(() => fetchUsers({ ...query }));
   },
 
   // Danh sách tài khoản của một vai trò (màn Chi tiết vai trò)
   async getListByRole(query: AccountListParams): Promise<PageResult<Account>> {
-    if (!USE_MOCK) {
-      const { roleId, ...params } = query;
-      const res = await axios.get(`/api/v1/roles/${roleId}/accounts`, { params });
-      return res.data.data;
-    }
-    return delay(queryMock(query));
+    return request(() => fetchUsers({ ...query }));
   },
 
-  async remove(ids: string[]): Promise<void> {
-    if (!USE_MOCK) {
-      await axios.delete('/api/v1/accounts', { data: { ids } });
-      return;
-    }
-    db = db.filter((a) => !ids.includes(a.accountId));
-    return delay(undefined);
+  async create(body: AccountCreateBody): Promise<void> {
+    return request(async () => {
+      await axios.post('/api/v1/users', {
+        fullName: body.fullName,
+        username: body.username,
+        password: body.password,
+        confirmPassword: body.password,
+        email: body.email,
+        phone: body.phone,
+        roleId: Number(body.roleId),
+        status: body.status,
+      });
+      // TODO: BE chưa nhận counterIds khi tạo tài khoản
+    });
+  },
+
+  async update(accountId: string, body: AccountUpdateBody): Promise<void> {
+    return request(async () => {
+      await axios.put(`/api/v1/users/${accountId}`, {
+        fullName: body.fullName,
+        username: body.username,
+        email: body.email,
+        phone: body.phone,
+        roleId: Number(body.roleId),
+        status: body.status,
+      });
+    });
+  },
+
+  // Xóa nhiều tài khoản: BE nhận mảng id ở body
+  async remove(accountIds: string[]): Promise<void> {
+    return request(async () => {
+      await axios.delete('/api/v1/users', { data: accountIds.map(Number) });
+    });
+  },
+  // Đổi mật khẩu cho một tài khoản
+  async changePassword(accountId: string, newPassword: string): Promise<void> {
+    return request(async () => {
+      await axios.put(`/api/v1/users/${accountId}/password`, {
+        newPassword,
+        confirmPassword: newPassword,
+      });
+    });
   },
 };

@@ -1,102 +1,99 @@
-import { useEffect, useRef, useState } from 'react';
-import { Button, Input, message } from 'antd';
-import type { TextAreaRef } from 'antd/es/input/TextArea';
+import { useEffect, useState } from 'react';
+import { Button, message } from 'antd';
 import { CaretRightOutlined, PauseOutlined } from '@ant-design/icons';
 import styles from './AudioSettingPage.module.css';
 import { settingService } from '../../../api/services/settingService';
-import { SPEED_OPTIONS, TEMPLATE_TOKENS, SAMPLE_TEMPLATES, VOICE_OPTIONS } from '../../../constants/enums';
-import { AudioSetting, SpeechSpeed, VoiceRegion } from '../../../types/setting';
+import { SPEED_OPTIONS, VOICE_OPTIONS } from '../../../constants/enums';
+import { playClips, stopClips, toFileUrl } from '../../../utils/audio';
+import type { AudioTemplate, SpeechSpeed, VoiceRegion } from '../../../types/setting';
 
 const WAVE = [8, 14, 22, 12, 28, 18, 10, 26, 16, 30, 12, 20, 8, 24, 14, 28, 10, 18, 26, 12, 22, 16, 30, 10, 20];
 
-// Biến câu có {soThuTu} thành các chip cam để hiển thị
-function renderTemplate(text: string) {
-    const parts = text.split(/(\{soThuTu\}|\{quayTen\})/g);
-    return parts.map((part, i) => {
-        const token = TEMPLATE_TOKENS.find((t) => t.key === part);
-        if (token) {
-            return (
-                <span key={i} className={styles.chipInline}>
-                    {token.label}
-                </span>
-            );
-        }
-        return <span key={i}>{part}</span>;
-    });
+// Dữ liệu mẫu dùng khi nghe thử
+const SAMPLE_TICKET = 'A001';
+const SAMPLE_COUNTER = '1';
+
+// "Xin mời số thứ tự [...] đến quầy [...]" -> chữ + các chip cam
+function renderDescription(text: string) {
+    const labels = ['Số thứ tự', 'Số/quầy tên'];
+    const parts = text.split('[...]');
+    return parts.map((part, i) => (
+        <span key={i}>
+            {part}
+            {i < parts.length - 1 && <span className={styles.chipInline}>{labels[i] ?? '...'}</span>}
+        </span>
+    ));
 }
 
 export default function AudioSettingPage() {
-    const [saved, setSaved] = useState<AudioSetting | null>(null);
+    const [templates, setTemplates] = useState<AudioTemplate[]>([]);
+    const [templateId, setTemplateId] = useState<number | null>(null);
+    const [savedId, setSavedId] = useState<number | null>(null);
+    // TODO: BE chưa có tham số giọng đọc và tốc độ, hiện chỉ dùng trên giao diện
     const [voice, setVoice] = useState<VoiceRegion>('south');
     const [speed, setSpeed] = useState<SpeechSpeed>(1);
-    const [template, setTemplate] = useState('');
-    const [saving, setSaving] = useState(false);
-    const [playing, setPlaying] = useState(false);
-    const textRef = useRef<TextAreaRef>(null);
 
-    const apply = (s: AudioSetting) => {
-        setVoice(s.voice);
-        setSpeed(s.speed);
-        setTemplate(s.template);
-    };
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [previewing, setPreviewing] = useState(false);
+    const [playing, setPlaying] = useState(false);
+
+    const selected = templates.find((t) => t.id === templateId);
 
     useEffect(() => {
-        settingService.getAudioSetting().then((s) => {
-            setSaved(s);
-            apply(s);
-        });
-        return () => {
-            window.speechSynthesis?.cancel();
-        };
+        settingService
+            .getAudioTemplates()
+            .then((list) => {
+                setTemplates(list);
+                // TODO: BE chưa có API đọc cấu hình đã lưu, tạm chọn câu đầu tiên
+                if (list.length > 0) {
+                    setTemplateId(list[0].id);
+                    setSavedId(list[0].id);
+                }
+            })
+            .catch(() => message.error('Không tải được danh sách câu mẫu'))
+            .finally(() => setLoading(false));
+
+        return () => stopClips();
     }, []);
 
-    // Chèn cụm thông tin tại vị trí con trỏ
-    const insertToken = (token: string) => {
-        const el = textRef.current?.resizableTextArea?.textArea;
-        if (!el) {
-            setTemplate((t) => t + token);
-            return;
-        }
-        const start = el.selectionStart;
-        const end = el.selectionEnd;
-        setTemplate(template.slice(0, start) + token + template.slice(end));
-        setTimeout(() => {
-            el.focus();
-            el.setSelectionRange(start + token.length, start + token.length);
-        }, 0);
-    };
-
-    // Nghe thử bằng giọng đọc của trình duyệt (tạm, khi có BE sẽ đổi sang file audio)
-    const handleListen = () => {
-        if (!('speechSynthesis' in window)) {
-            message.warning('Trình duyệt không hỗ trợ đọc thử');
-            return;
-        }
+    // Nghe thử: BE trả danh sách file wav, FE phát lần lượt
+    const handleListen = async () => {
         if (playing) {
-            window.speechSynthesis.cancel();
+            stopClips();
             setPlaying(false);
             return;
         }
-        const text = template.split('{soThuTu}').join('A 0 0 1').split('{quayTen}').join('quầy 1');
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'vi-VN';
-        u.rate = speed;
-        u.onend = () => setPlaying(false);
-        u.onerror = () => setPlaying(false);
-        setPlaying(true);
-        window.speechSynthesis.speak(u);
+        if (templateId === null) {
+            message.warning('Vui lòng chọn câu đọc');
+            return;
+        }
+
+        setPreviewing(true);
+        try {
+            const res = await settingService.previewAudio({
+                sampleTicketNumber: SAMPLE_TICKET,
+                sampleCounterName: SAMPLE_COUNTER,
+                templateId,
+            });
+            setPlaying(true);
+            playClips(res.playSequence.map(toFileUrl), speed, () => setPlaying(false));
+        } catch (e) {
+            message.error('Không nghe thử được');
+        } finally {
+            setPreviewing(false);
+        }
     };
 
     const handleSubmit = async () => {
-        if (!template.trim()) {
-            message.error('Vui lòng nhập câu đọc');
+        if (templateId === null) {
+            message.error('Vui lòng chọn câu đọc');
             return;
         }
         setSaving(true);
         try {
-            const body: AudioSetting = { voice, speed, template };
-            await settingService.saveAudioSetting(body);
-            setSaved(body);
+            await settingService.saveAudioConfig({ templateId });
+            setSavedId(templateId);
             message.success('Lưu thiết lập audio thành công');
         } catch (e) {
             message.error('Lưu thất bại, vui lòng thử lại');
@@ -140,7 +137,12 @@ export default function AudioSettingPage() {
 
                     <div className={styles.label}>Nghe thử</div>
                     <div className={styles.player}>
-                        <button type="button" className={styles.playBtn} onClick={handleListen}>
+                        <button
+                            type="button"
+                            className={styles.playBtn}
+                            disabled={previewing}
+                            onClick={handleListen}
+                        >
                             {playing ? <PauseOutlined /> : <CaretRightOutlined />}
                         </button>
                         <div className={styles.wave}>
@@ -158,43 +160,24 @@ export default function AudioSettingPage() {
                 {/* Cột phải */}
                 <div className={styles.right}>
                     <div className={styles.label}>Thiết lập câu đọc</div>
-                    <div className={styles.hint}>Chọn cụm thông tin để thêm vào câu đọc mẫu</div>
+                    <div className={styles.hint}>Chọn một câu mẫu bên dưới để dùng làm câu đọc</div>
 
                     <div className={styles.editor}>
-                        <div className={styles.tokenBar}>
-                            <span className={styles.tokenTitle}>Cụm thông tin</span>
-                            {TEMPLATE_TOKENS.map((t) => {
-                                const used = template.includes(t.key);
-                                return (
-                                    <button
-                                        key={t.key}
-                                        type="button"
-                                        disabled={used}
-                                        className={`${styles.chip} ${used ? styles.chipUsed : ''}`}
-                                        onClick={() => insertToken(t.key)}
-                                    >
-                                        {t.label}
-                                    </button>
-                                );
-                            })}
+                        <div className={styles.preview}>
+                            {selected ? renderDescription(selected.description) : loading ? 'Đang tải...' : ''}
                         </div>
-                        <Input.TextArea
-                            ref={textRef}
-                            className={styles.textarea}
-                            value={template}
-                            onChange={(e) => setTemplate(e.target.value)}
-                            placeholder="Nhập câu đọc..."
-                            variant="borderless"
-                            rows={4}
-                        />
-                        <div className={styles.preview}>{renderTemplate(template)}</div>
                     </div>
 
                     <div className={`${styles.label} ${styles.sampleTitle}`}>Một số câu mẫu</div>
                     <div className={styles.samples}>
-                        {SAMPLE_TEMPLATES.map((s) => (
-                            <div key={s} className={styles.sample} onClick={() => setTemplate(s)}>
-                                {renderTemplate(s)}
+                        {templates.map((t) => (
+                            <div
+                                key={t.id}
+                                className={`${styles.sample} ${t.id === templateId ? styles.sampleActive : ''}`}
+                                onClick={() => setTemplateId(t.id)}
+                            >
+                                <div className={styles.sampleName}>{t.name}</div>
+                                <div>{renderDescription(t.description)}</div>
                             </div>
                         ))}
                     </div>
@@ -202,7 +185,7 @@ export default function AudioSettingPage() {
             </div>
 
             <div className={styles.footer}>
-                <Button className={styles.cancelButton} onClick={() => saved && apply(saved)}>
+                <Button className={styles.cancelButton} onClick={() => setTemplateId(savedId)}>
                     Hủy bỏ
                 </Button>
                 <Button type="primary" className={styles.okButton} loading={saving} onClick={handleSubmit}>

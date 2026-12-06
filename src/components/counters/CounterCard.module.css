@@ -94,3 +94,21 @@
     color: #4b5563;
     white-space: nowrap;
 }
+
+.selected {
+    outline: 2px solid #ff7506;
+    box-shadow: 0 0 0 3px rgba(255, 117, 6, 0.2);
+}
+
+/* Thẻ đang được chọn (popup chuyển quầy) */
+.card.selected {
+    background: #ffe0c7;
+    border-color: #ff7506;
+    box-shadow: 0 2px 10px rgba(255, 117, 6, 0.35);
+}
+
+.card.selected .tag {
+    border-color: #ff7506;
+    background: #fff3e8;
+    color: #ff7506;
+}

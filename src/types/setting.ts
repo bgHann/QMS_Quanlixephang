@@ -14,3 +14,27 @@ export interface AudioSetting {
     speed: SpeechSpeed;
     template: string; // câu đọc, chứa mã thay thế như {soThuTu}, {quayTen}
 }
+export interface AudioTemplate {
+    id: number;
+    name: string;
+    description: string; // "Xin mời số thứ tự [...] đến quầy [...]"
+}
+
+export interface AudioConfigBody {
+    templateId: number;
+}
+
+export interface AudioPreviewBody {
+    sampleTicketNumber: string;
+    sampleCounterName: string;
+    templateId: number;
+}
+
+export interface AudioPreviewResult {
+    playSequence: string[]; // đường dẫn các file wav, phát theo thứ tự
+}
+
+export interface ThemeColor {
+    name: string;
+    hex: string;
+}

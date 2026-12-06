@@ -118,3 +118,22 @@ export const HISTORY_RESULT_COLOR: Record<HistoryResult, string> = {
   TRANSFERRED: "#0e9aa7",
   ABSENT: "#e5484d",
 };
+// TẠM: mã lỗi chuyển quầy, thống nhất lại với BE
+export const TRANSFER_ERROR_NOTICE: Record<string, { title: string; content: string }> = {
+  STAGE_WAIT_ASSIGN: {
+    title: 'Không thể chuyển quầy',
+    content: 'Số thứ tự đang chờ phân quầy, không thể chuyển.',
+  },
+  STAGE_WAIT_TRANSFER: {
+    title: 'Không thể chuyển quầy',
+    content: 'Số thứ tự đang chờ chuyển quầy, không thể chuyển thêm.',
+  },
+  TARGET_CLOSED: {
+    title: 'Quầy nhận đã đóng',
+    content: 'Quầy nhận đã đóng, vui lòng chọn quầy khác.',
+  },
+  TARGET_PAUSED: {
+    title: 'Quầy nhận ngừng tiếp nhận',
+    content: 'Quầy nhận đang ngừng tiếp nhận, vui lòng chọn quầy khác.',
+  },
+};

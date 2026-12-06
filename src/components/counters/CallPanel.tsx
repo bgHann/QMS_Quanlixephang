@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, Checkbox, InputNumber, Popover, message } from "antd"; // thong báo (thêm Badge)
+import { Button, Checkbox, InputNumber, Popover, message } from "antd";
 import {
-  BellOutlined,
   DesktopOutlined,
   EditOutlined,
   ReloadOutlined,
@@ -9,9 +8,6 @@ import {
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import ConfirmDialog from "../common/ConfirmDialog";
-import TransferNotificationBox, {
-  TransferNotificationItem,
-} from "./TransferNotificationBox"; // thong báo
 import { counterService } from "../../api/services/counterService";
 import { ROUTES } from "../../constants/routes";
 import {
@@ -19,6 +15,7 @@ import {
   HISTORY_RESULT_LABEL,
 } from "../../constants/enums";
 import { CallingTicket, HandlingHistory } from "../../types/counter";
+import { playAudioSequence } from "../../utils/playAudioSequence";
 import styles from "./CallPanel.module.css";
 
 const MAX_BATCH = 6; // SRS OPR-03: tối đa 6 số một lần
@@ -26,17 +23,11 @@ const MAX_BATCH = 6; // SRS OPR-03: tối đa 6 số một lần
 interface Props {
   counterId: string;
   waiting: number;
-  counterName?: string; // thong báo
+  counterName?: string;
   onChanged: () => void; // báo trang cha tải lại số liệu
 }
 
-export default function CallPanel({
-  counterId,
-  waiting,
-  counterName,
-  onChanged,
-}: Props) {
-  // thong báo (thêm counterName)
+export default function CallPanel({ counterId, waiting, onChanged }: Props) {
   const navigate = useNavigate();
 
   const [now, setNow] = useState(dayjs());
@@ -47,24 +38,7 @@ export default function CallPanel({
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
-
-  // thong báo - bắt đầu
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [transfers, setTransfers] = useState<TransferNotificationItem[]>([
-    {
-      id: "1",
-      fromCounterName: "Quầy số 1",
-      serviceName: "Khám mắt",
-      remainingSeconds: 120,
-    },
-    {
-      id: "2",
-      fromCounterName: "Quầy số 1",
-      serviceName: "Khám mắt",
-      remainingSeconds: 120,
-    },
-  ]);
-  // thong báo - kết thúc
+  const [mode, setMode] = useState<"single" | "multi">("multi");
 
   const processing = calling.filter((c) => c.callState === "PROCESSING");
   const hasProcessing = processing.length > 0;
@@ -73,7 +47,6 @@ export default function CallPanel({
   const noneChecked = checkedTickets.length === 0;
   const allChecked =
     hasProcessing && checkedTickets.length === processing.length;
-  const [mode, setMode] = useState<"single" | "multi">("multi");
 
   useEffect(() => {
     const t = setInterval(() => setNow(dayjs()), 30000);
@@ -87,7 +60,7 @@ export default function CallPanel({
     counterService.getHistory(counterId).then(setHistory);
   }, [counterId]);
 
-  // Gọi số: lấy tối đa batchSize số, tự check tất cả
+  // Gọi số: lấy tối đa batchSize số, tự check tất cả, phát âm thanh
   const handleCall = async (count: number) => {
     if (hasProcessing) {
       message.info("Vui lòng xử lý xong các số đang gọi");
@@ -104,6 +77,8 @@ export default function CallPanel({
       setCalling(next); // bỏ các số đã xử lý ở lượt trước
       setMode(count === 1 ? "single" : "multi");
       setChecked(next.map((t) => t.id));
+      const audio = picked.flatMap((t) => t.audioSequence ?? []);
+      if (audio.length > 0) void playAudioSequence(audio);
       onChanged();
     } catch {
       message.error("Gọi số thất bại, vui lòng thử lại");
@@ -132,57 +107,25 @@ export default function CallPanel({
     }
   };
 
-  // thong báo - bắt đầu
-  const handleTransfer = async () => {
+  // Gọi lại: gọi API từng số rồi phát âm thanh
+  const handleRecall = async () => {
     if (noneChecked) return;
     setBusy(true);
     try {
-      const sourceCounter = counterName || `Quầy ${counterId}`;
-      const newNotifs: TransferNotificationItem[] = checkedTickets.map((t) => ({
-        id: `${t.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        fromCounterName: sourceCounter,
-        serviceName: t.serviceName,
-        remainingSeconds: 120,
-      }));
-
-      setTransfers((prev) => [...newNotifs, ...prev]);
-      setNotifOpen(true);
-
-      const ids = checkedTickets.map((t) => t.id);
-      setCalling((list) => list.filter((c) => !ids.includes(c.id)));
-      setChecked([]);
+      const audio: string[] = [];
+      for (const t of checkedTickets) {
+        const files = await counterService.recallTicket(counterId, t.id);
+        audio.push(...files);
+      }
       message.success(
-        `Đã chuyển ${checkedTickets.length} số sang thông báo chuyển quầy`,
+        `Đang gọi lại số ${checkedTickets.map((t) => t.number).join(", ")}`,
       );
-      onChanged();
-    } catch {
-      message.error("Chuyển quầy thất bại, vui lòng thử lại");
+      if (audio.length > 0) void playAudioSequence(audio);
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : "Gọi lại thất bại");
     } finally {
       setBusy(false);
     }
-  };
-
-  const removeTransfers = (ids: string[]) => {
-    setTransfers((prev) => prev.filter((item) => !ids.includes(item.id)));
-  };
-
-  const handleAcceptTransfer = async (ids: string[]) => {
-    void counterId;
-    removeTransfers(ids);
-    await reloadHistory();
-    onChanged();
-  };
-
-  const handleRejectTransfer = async (ids: string[]) => {
-    void counterId;
-    removeTransfers(ids);
-  };
-  // thong báo - kết thúc
-
-  const handleRecall = () => {
-    message.success(
-      `Đang gọi lại số ${checkedTickets.map((t) => t.number).join(", ")}`,
-    );
   };
 
   const toggleOne = (id: string) =>
@@ -237,36 +180,6 @@ export default function CallPanel({
           >
             Phóng to
           </Button>
-
-          {/* thong báo - bắt đầu */}
-          <Popover
-            trigger="click"
-            placement="bottomRight"
-            open={notifOpen}
-            onOpenChange={setNotifOpen}
-            styles={{
-              body: {
-                padding: 0,
-                background: "transparent",
-                boxShadow: "none",
-              },
-            }}
-            content={
-              <TransferNotificationBox
-                variant="header"
-                items={transfers}
-                onAccept={handleAcceptTransfer}
-                onReject={handleRejectTransfer}
-              />
-            }
-          >
-            <Badge count={transfers.length} size="small" offset={[-4, 4]}>
-              <Button className={styles.outlineOrange} icon={<BellOutlined />}>
-                Thông báo
-              </Button>
-            </Badge>
-          </Popover>
-          {/* thong báo - kết thúc */}
         </div>
       </div>
 
@@ -393,15 +306,6 @@ export default function CallPanel({
             onClick={() => handleFinish("ABSENT")}
           >
             Bỏ Qua
-          </Button>
-          {/* thong báo (đổi onClick sang handleTransfer) */}
-          <Button
-            className={styles.callBtn}
-            disabled={noneChecked}
-            loading={busy}
-            onClick={handleTransfer}
-          >
-            Chuyển quầy
           </Button>
         </div>
       </div>

@@ -1,62 +1,59 @@
 import axios from 'axios';
 import type { ListParams, PageResult } from '../../types/common';
 import type { PermissionGroup, Role, RoleForm } from '../../types/role';
-import { rolesMock } from '../../mock/roles.mock';
-import { permissionGroupsMock } from '../../mock/permissions.mock';
-const USE_MOCK = true; // đổi thành false khi backend sẵn sàng
-const delay = <T>(data: T, ms = 300) =>
-  new Promise<T>((resolve) => setTimeout(() => resolve(data), ms));
+import { getErrorMessage } from '../../utils/error';
 
-let db: Role[] = [...rolesMock];
+// Gọi API, nếu lỗi thì ném lại đúng câu báo lỗi của BE để giao diện hiện được
+async function request<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    throw new Error(getErrorMessage(error));
+  }
+}
 
 export const roleService = {
   async getList({ page = 1, pageSize = 10, keyword = '' }: ListParams = {}): Promise<PageResult<Role>> {
-    if (!USE_MOCK) {
-      const res = await axios.get('/api/v1/roles', { params: { page, pageSize, keyword } });
-      return res.data.data;
-    }
-    const kw = keyword.trim().toLowerCase();
-    const filtered = db.filter(
-      (r) => !kw || r.roleName.toLowerCase().includes(kw) || r.description.toLowerCase().includes(kw),
-    );
-    const start = (page - 1) * pageSize;
-    return delay({ items: filtered.slice(start, start + pageSize), page, pageSize, total: filtered.length });
+    return request(async () => {
+      const res = await axios.get<PageResult<Role>>('/api/v1/roles', {
+        params: { page, pageSize, keyword },
+      });
+      return res.data;
+    });
   },
-    async getById(id: string): Promise<Role> {
-    if (!USE_MOCK) {
-      const res = await axios.get(`/api/v1/roles/${id}`);
-      return res.data.data;
-    }
-    const role = db.find((r) => r.roleId === id);
-    if (!role) throw new Error('Không tìm thấy vai trò');
-    return delay(role);
+
+  async getById(id: string): Promise<Role> {
+    return request(async () => {
+      const res = await axios.get<Role>(`/api/v1/roles/${id}`);
+      return res.data;
+    });
   },
+
+  // BE nhận một mảng id chuỗi ở body
   async remove(ids: string[]): Promise<void> {
-    if (!USE_MOCK) {
-      await axios.delete('/api/v1/roles', { data: { ids } });
-      return;
-    }
-    if (db.some((r) => ids.includes(r.roleId) && r.userCount > 0)) {
-      throw new Error('Không thể xóa vai trò đang có tài khoản được phân quyền');
-    }
-    db = db.filter((r) => !ids.includes(r.roleId));
-    return delay(undefined);
+    return request(async () => {
+      await axios.delete('/api/v1/roles', { data: ids });
+    });
   },
+
   async getPermissionGroups(): Promise<PermissionGroup[]> {
-    if (!USE_MOCK) {
-      const res = await axios.get('/api/v1/permissions');
-      return res.data.data;
-    }
-    return delay(permissionGroupsMock);
+    return request(async () => {
+      const res = await axios.get<PermissionGroup[]>('/api/v1/roles/permissions');
+      return res.data;
+    });
   },
 
   async create(body: RoleForm): Promise<Role> {
-    if (!USE_MOCK) {
-      const res = await axios.post('/api/v1/roles', body);
-      return res.data.data;
-    }
-    const role: Role = { ...body, roleId: String(Date.now()), userCount: 0 };
-    db = [role, ...db];
-    return delay(role);
+    return request(async () => {
+      const res = await axios.post<Role>('/api/v1/roles', body);
+      return res.data;
+    });
+  },
+
+  async update(id: string, body: RoleForm): Promise<Role> {
+    return request(async () => {
+      const res = await axios.put<Role>(`/api/v1/roles/${id}`, body);
+      return res.data;
+    });
   },
 };

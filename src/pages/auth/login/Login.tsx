@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./Login.module.css";
-import { login } from "../../../api/services/authService";
 import {
   LockKeyhole,
   User,
@@ -12,6 +11,8 @@ import {
 } from "lucide-react";
 import AuthLayout from "../../../components/AuthLayout/AuthLayout";
 import { ROUTES } from "../../../constants/routes";
+import { authService } from "../../../api/services/authService";
+import { saveSession } from "../../../utils/auth";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -36,22 +37,15 @@ const Login = () => {
       return;
     }
 
-    const loginData = {
-      userName: username.trim(),
-      password: password,
-    };
-
     setError("");
     setLoading(true);
 
     try {
-      const res = await login(loginData);
-
-      localStorage.setItem("accessToken", res.token);
-
+      const token = await authService.login(username.trim(), password);
+      saveSession(token); // lưu accessToken và userId
       navigate(ROUTES.DASHBOARD, { replace: true });
-    } catch (error) {
-      console.error("Login failed:", error);
+    } catch {
+      // BE báo lỗi đăng nhập bằng mã 500 kèm chuỗi lỗi hệ thống, nên hiện chung một câu theo Figma
       setError("Tên đăng nhập hoặc mật khẩu không đúng");
     } finally {
       setLoading(false);

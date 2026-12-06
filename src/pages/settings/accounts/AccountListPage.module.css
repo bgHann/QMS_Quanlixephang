@@ -6,6 +6,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-right: 72px;
 }
 
 /* ===== Bộ lọc ===== */
@@ -68,12 +69,12 @@
 /* ===== Thanh nút nổi bên phải ===== */
 .sideActions {
   position: fixed;
-  top: 128px;
+  top: 175px;
   right: 0;
   display: flex;
   flex-direction: column;
-  width: 40px;
-  height: 80px;
+  width: 56px;
+  height: 112px;
   background: #ffffff;
   border-top-left-radius: 6px;
   border-bottom-left-radius: 6px;

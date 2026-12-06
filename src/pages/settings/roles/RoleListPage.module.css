@@ -6,18 +6,19 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-right: 76px;
 }
 
 /* ===== Khu vực tìm kiếm ===== */
 .searchArea {
   flex-shrink: 0;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .fieldLabel {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .searchIcon {
@@ -26,18 +27,20 @@
 
 /* viết 2 class để thắng style mặc định của Ant Design */
 .searchArea .searchInput {
-  width: 250px;
+  width: 260px;
   max-width: 100%;
-  height: 36px;
-  border-radius: 6px;
+  height: 38px;
+  border-radius: 8px;
 }
 
 /* ===== Bảng ===== */
 .tableWrap {
   flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  border-radius: 10px;
 }
 
 .tableWrap .editButton {
@@ -47,16 +50,17 @@
 /* ===== Thanh nút nổi bên phải ===== */
 .sideActions {
   position: fixed;
-  top: 128px;
+  top: 175px;
+  /* Ngang hàng với mép trên bảng */
   right: 0;
   display: flex;
   flex-direction: column;
-  width: 40px;
-  height: 80px;
+  width: 56px;
+  height: 112px;
   background: #ffffff;
-  border-top-left-radius: 6px;
-  border-bottom-left-radius: 6px;
-  box-shadow: -2px 0 10px rgba(0, 0, 0, 0.05);
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+  box-shadow: -2px 2px 10px rgba(0, 0, 0, 0.06);
   overflow: hidden;
   z-index: 100;
 }
@@ -77,12 +81,12 @@
 }
 
 .addIcon {
-  font-size: 16px;
+  font-size: 20px;
   color: #ff7506;
 }
 
 .deleteIcon {
-  font-size: 16px;
+  font-size: 20px;
   color: #ff4d4f;
 }
 

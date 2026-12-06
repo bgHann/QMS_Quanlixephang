@@ -36,6 +36,7 @@ export interface QueueTicket {
   issuedAt: string; // ISO: "2022-12-12T10:07:00"
   serviceName: string;
   status: QueueStatus;
+  audioSequence?: string[]; // danh sách file âm thanh khi gọi số
 }
 
 export interface QueueQuery {
@@ -67,16 +68,9 @@ export interface HandlingHistory {
   staffName: string;
   result: HistoryResult;
 }
-export type CallState = "PROCESSING" | "DONE" | "ABSENT";
+
+export type CallState = "PROCESSING" | "DONE" | "ABSENT" | "TRANSFERRED";
 
 export interface CallingTicket extends QueueTicket {
-  callState: CallState; // đang xử lý / hoàn thành / vắng
-}
-// thông báo chuyển quầy
-export interface TransferRequest {
-  id: string;
-  ticketNumber: string;
-  fromCounterName: string;
-  serviceName: string;
-  remainingSeconds: number; // mặc định 120
+  callState: CallState; // đang xử lý / hoàn thành / vắng / đã chuyển
 }

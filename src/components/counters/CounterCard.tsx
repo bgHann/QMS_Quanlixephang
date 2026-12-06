@@ -5,17 +5,17 @@ import { CounterSummary } from '../../types/counter';
 interface Props {
     counter: CounterSummary;
     onClick: (counter: CounterSummary) => void;
+    selected?: boolean;
 }
 
-const MAX_TAGS = 5;
-
-export default function CounterCard({ counter, onClick }: Props) {
+export default function CounterCard({ counter, onClick, selected = false }: Props) {
+    const MAX_TAGS = 5;
     const shown = counter.services.slice(0, MAX_TAGS);
     const rest = counter.services.length - shown.length;
 
     return (
         <div
-            className={`${styles.card} ${counter.inUse ? styles.inUse : ''}`}
+            className={`${styles.card} ${counter.inUse ? styles.inUse : ''} ${selected ? styles.selected : ''}`}
             onClick={() => onClick(counter)}
         >
             <div className={styles.head}>

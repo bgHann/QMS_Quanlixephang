@@ -37,6 +37,10 @@ import ServiceDetailPage from "./pages/services/ServiceDetailPage";
 import CounterSelectPage from "./pages/counters/CounterSelectPage";
 import CounterWorkPage from "./pages/counters/CounterWorkPage";
 
+// Kiosk
+import KioskHomePage from "./pages/kiosk/home/KioskHomePage";
+import KioskLoginPage from "./pages/kiosk/login/KioskLoginPage";
+
 // dashboard
 import DashboardPage from "./pages/dashboard/DashboardPage";
 
@@ -62,10 +66,16 @@ function App() {
         <Route path="/" element={<Navigate to={ROUTES.LOGIN} replace />} />
 
         <Route path={ROUTES.LOGIN} element={<Login />} />
+
+        {/* quên mật khẩu */}
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/SendEmail" element={<SendEmail />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+
+        {/* Kiosk: thiết bị riêng, không cần đăng nhập CMS */}
+        <Route path={ROUTES.KIOSK_LOGIN} element={<KioskLoginPage />} />
+        <Route path={ROUTES.KIOSK} element={<KioskHomePage />} />
 
         <Route element={<ProtectedRoutes />}>
           <Route element={<MainLayout />}>
@@ -75,6 +85,7 @@ function App() {
             <Route path={ROUTES.ROLES} element={<RoleListPage />} />
             <Route path={ROUTES.ROLE_CREATE} element={<RoleFormPage />} />
             <Route path={ROUTES.ROLE_DETAIL} element={<RoleDetailPage />} />
+            <Route path={ROUTES.ROLE_EDIT} element={<RoleFormPage />} />
             <Route path={ROUTES.ACCOUNTS} element={<AccountListPage />} />
             <Route path={ROUTES.LOGO} element={<LogoPage />} />
 

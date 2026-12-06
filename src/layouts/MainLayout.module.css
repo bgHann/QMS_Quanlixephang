@@ -13,8 +13,9 @@
 .logoWrap {
   display: flex;
   align-items: center;
+  justify-content: center;
   height: 38px;
-  padding: 0 20px;
+  padding: 0 12px;
   gap: 8px;
   margin: 17px 0;
 }
@@ -27,7 +28,7 @@
 
 /* Logo khi sidebar thu gọn */
 .logoCollapsed {
-  height: 30px;
+  height: 24px;
   width: auto;
   object-fit: contain;
 }
