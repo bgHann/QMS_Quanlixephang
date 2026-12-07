@@ -1,25 +1,5 @@
 import axios from "axios";
 
-const API_BASE_URL =
-  process.env.REACT_APP_API_BASE_URL ?? "http://localhost:5201";
-
-const apiClient = axios.create({
-  baseURL: API_BASE_URL,
-  headers: { "Content-Type": "application/json" },
-});
-
-apiClient.interceptors.request.use((config) => {
-  try {
-    const token = localStorage.getItem("accessToken");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn localStorage
-  }
-  return config;
-});
-
 export interface DisplayBoardRow {
   counterId: number;
   counterName: string;
@@ -109,7 +89,8 @@ const normalizeDisplayImageUrl = (raw?: string | null): string | undefined => {
   }
 
   if (trimmed.startsWith("/")) {
-    return `${API_BASE_URL}${trimmed}`;
+    const base = axios.defaults.baseURL ?? "";
+    return base ? `${base.replace(/\/+$/, "")}${trimmed}` : trimmed;
   }
 
   // Bỏ qua tên file placeholder seed (vd: "bg1.png")
@@ -150,7 +131,7 @@ export const displayService = {
     page = 1,
     showWaitlist = true,
   ): Promise<DisplayBoardPageResponse> {
-    const res = await apiClient.get<DisplayBoardPageResponse>(
+    const res = await axios.get<DisplayBoardPageResponse>(
       "/api/v1/dsp/main-display/page",
       {
         params: { page, showWaitlist },
@@ -163,7 +144,7 @@ export const displayService = {
   },
 
   async getMainDisplayCounterStatus(): Promise<DisplayCounterStatusResponse> {
-    const res = await apiClient.get<DisplayCounterStatusResponse>(
+    const res = await axios.get<DisplayCounterStatusResponse>(
       "/api/v1/dsp/main-display/counter-status",
     );
     return {
@@ -176,7 +157,7 @@ export const displayService = {
     counterId: number | string,
     showWaitlist = true,
   ): Promise<CounterScreenStateResponse> {
-    const res = await apiClient.get<CounterScreenStateResponse>(
+    const res = await axios.get<CounterScreenStateResponse>(
       `/api/v1/dsp/counters/${encodeURIComponent(String(counterId))}/screen`,
       {
         params: { showWaitlist },
@@ -193,7 +174,7 @@ export const displayService = {
   async getCounterMultiCall(
     counterId: number | string,
   ): Promise<CounterMultiCallDisplayResponse> {
-    const res = await apiClient.get<CounterMultiCallDisplayResponse>(
+    const res = await axios.get<CounterMultiCallDisplayResponse>(
       `/api/v1/dsp/counters/${encodeURIComponent(String(counterId))}/multi-call`,
     );
     return {
@@ -208,7 +189,7 @@ export const displayService = {
   },
 
   async getCounters(): Promise<CounterOptionInfo[]> {
-    const res = await apiClient.get<{ items?: CounterOptionInfo[] }>(
+    const res = await axios.get<{ items?: CounterOptionInfo[] }>(
       "/api/Counters",
       {
         params: { page: 1, pageSize: 100 },
@@ -219,7 +200,7 @@ export const displayService = {
 
   async getDisplayConfig(): Promise<DisplayConfigInfo | null> {
     try {
-      const res = await apiClient.get<{
+      const res = await axios.get<{
         unitName?: string | null;
         logoUrl?: string | null;
         backgroundImageUrl?: string | null;

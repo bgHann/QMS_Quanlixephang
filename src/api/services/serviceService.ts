@@ -15,26 +15,6 @@ import type {
 } from "../../types/serviceHistory";
 import type { PageResult } from "../../types/common";
 
-const API_BASE_URL =
-  process.env.REACT_APP_API_BASE_URL || "http://localhost:5201";
-
-const apiClient = axios.create({
-  baseURL: API_BASE_URL,
-  headers: { "Content-Type": "application/json" },
-});
-
-apiClient.interceptors.request.use((config) => {
-  try {
-    const token = localStorage.getItem("accessToken");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn localStorage
-  }
-  return config;
-});
-
 const extractApiErrorMessage = (error: unknown, fallback: string): string => {
   if (axios.isAxiosError(error)) {
     const data = error.response?.data as
@@ -321,7 +301,7 @@ export const serviceService = {
   // Lấy danh sách dịch vụ đang hoạt động (dùng cho module cấp số)
   getActiveApiServices: async (): Promise<ApiService[]> => {
     try {
-      const res = await apiClient.get<ApiServicePageResult>(
+      const res = await axios.get<ApiServicePageResult>(
         "/api/Services/getAllServices",
         { params: { page: 1, pageSize: 100 } },
       );
@@ -357,7 +337,7 @@ export const serviceService = {
     }
 
     try {
-      const res = await apiClient.post<ApiServiceRaw>("/api/Services/create", {
+      const res = await axios.post<ApiServiceRaw>("/api/Services/create", {
         serviceCode,
         serviceName,
         description,
@@ -390,7 +370,7 @@ export const serviceService = {
     }
 
     try {
-      const res = await apiClient.put<ApiServiceRaw>(
+      const res = await axios.put<ApiServiceRaw>(
         `/api/Services/${encodeURIComponent(serviceId)}/edit`,
         {
           serviceCode,
@@ -428,7 +408,7 @@ export const serviceService = {
     } = params;
 
     try {
-      const res = await apiClient.get<ApiServiceListResponse>(
+      const res = await axios.get<ApiServiceListResponse>(
         "/api/Services/getAllServices",
         {
           params: {
@@ -464,7 +444,7 @@ export const serviceService = {
     if (!serviceId) return null;
 
     try {
-      const res = await apiClient.get<ApiServiceRaw>(
+      const res = await axios.get<ApiServiceRaw>(
         `/api/Services/${encodeURIComponent(serviceId)}`,
       );
       if (!res.data) return null;
@@ -494,7 +474,7 @@ export const serviceService = {
     }
 
     try {
-      await apiClient.delete("/api/Services/delete", {
+      await axios.delete("/api/Services/delete", {
         data: { serviceIds: numericIds },
       });
       return numericIds.length;
@@ -519,7 +499,7 @@ export const serviceService = {
     } = params;
 
     try {
-      const res = await apiClient.get<ApiServiceHistoryResponse>(
+      const res = await axios.get<ApiServiceHistoryResponse>(
         `/api/Services/${encodeURIComponent(serviceId)}/history`,
         {
           params: {
@@ -559,7 +539,7 @@ export const serviceService = {
 
   getAllCounterMap: async (): Promise<Record<string, string>> => {
     try {
-      const res = await apiClient.get<{ items?: ApiCounterItem[] }>(
+      const res = await axios.get<{ items?: ApiCounterItem[] }>(
         "/api/Counters",
         { params: { page: 1, pageSize: 100 } },
       );
