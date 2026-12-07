@@ -2,6 +2,7 @@ interface TokenPayload {
   Username?: string;
   UnitId?: string;
   RoleId?: string;
+  RoleName?: string;
 }
 
 function decodeToken(token: string): TokenPayload | null {
