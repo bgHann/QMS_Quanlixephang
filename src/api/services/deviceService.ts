@@ -14,26 +14,6 @@ import type { Device, DeviceListParams } from "../../types/device";
 import type { PageResult } from "../../types/common";
 import { serviceService } from "./serviceService";
 
-const API_BASE_URL =
-  process.env.REACT_APP_API_BASE_URL ?? "https://alta-api.local:5094";
-
-const apiClient = axios.create({
-  baseURL: API_BASE_URL,
-  headers: { "Content-Type": "application/json" },
-});
-
-apiClient.interceptors.request.use((config) => {
-  try {
-    const token = localStorage.getItem("accessToken");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn localStorage
-  }
-  return config;
-});
-
 const getUnitIdFromToken = (): number => {
   try {
     const token = localStorage.getItem("accessToken");
@@ -251,7 +231,7 @@ export const deviceService = {
       const unitId = getUnitIdFromToken();
       const resolvedServiceCodes = await resolveServiceCodes(values.serviceIds);
 
-      await apiClient.post(
+      await axios.post(
         "/api/Device/create",
         {
           deviceCode,
@@ -266,7 +246,7 @@ export const deviceService = {
       );
 
       // Re-fetch to obtain the generated numeric deviceId and full server record
-      const listRes = await apiClient.get<ApiDeviceListResponse>(
+      const listRes = await axios.get<ApiDeviceListResponse>(
         "/api/Device/getAll",
         {
           params: {
@@ -328,7 +308,7 @@ export const deviceService = {
       // Backend stores mixed casing ("Active"/"AVAILABLE", "Connected"/"CONNECTED")
       // so when status filters are active, fetch full filtered-by-keyword list and filter normalized statuses
       if (availability !== undefined || connectionStatus !== undefined) {
-        const res = await apiClient.get<ApiDeviceListResponse>(
+        const res = await axios.get<ApiDeviceListResponse>(
           "/api/Device/getAll",
           {
             params: {
@@ -363,7 +343,7 @@ export const deviceService = {
         };
       }
 
-      const res = await apiClient.get<ApiDeviceListResponse>(
+      const res = await axios.get<ApiDeviceListResponse>(
         "/api/Device/getAll",
         {
           params: {
@@ -396,10 +376,10 @@ export const deviceService = {
 
     try {
       const [detailResult, listResult] = await Promise.allSettled([
-        apiClient.get<ApiDeviceDetail>(
+        axios.get<ApiDeviceDetail>(
           `/api/Device/get/${encodeURIComponent(deviceId)}`,
         ),
-        apiClient.get<ApiDeviceListResponse>("/api/Device/getAll", {
+        axios.get<ApiDeviceListResponse>("/api/Device/getAll", {
           params: { page: 1, pageSize: 1000 },
         }),
       ]);
@@ -450,7 +430,7 @@ export const deviceService = {
     try {
       const resolvedServiceCodes = await resolveServiceCodes(values.serviceIds);
 
-      await apiClient.put(`/api/Device/update/${encodeURIComponent(deviceId)}`, {
+      await axios.put(`/api/Device/update/${encodeURIComponent(deviceId)}`, {
         deviceName: values.deviceName.trim(),
         deviceType: values.deviceType,
         availability: values.availability,
@@ -488,7 +468,7 @@ export const deviceService = {
     }
 
     try {
-      await apiClient.delete("/api/Device/delete", {
+      await axios.delete("/api/Device/delete", {
         data: { deviceIds: numericIds },
       });
       return numericIds.length;
@@ -513,7 +493,7 @@ export const deviceService = {
     }
 
     try {
-      await apiClient.put("/api/Device/update-volume", {
+      await axios.put("/api/Device/update-volume", {
         deviceIds: numericIds,
         volume,
       });
@@ -529,7 +509,7 @@ export const deviceService = {
     code: string,
   ): Promise<void> => {
     try {
-      await apiClient.post("/api/Device/login", {
+      await axios.post("/api/Device/login", {
         deviceId: deviceIdOrCode,
         code,
       });
