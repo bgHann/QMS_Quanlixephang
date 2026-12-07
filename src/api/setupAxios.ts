@@ -1,4 +1,5 @@
 import axios from "axios";
+axios.defaults.baseURL = process.env.REACT_APP_API_BASE_URL ?? "";
 
 // Tự gắn token đăng nhập vào mọi request
 axios.interceptors.request.use((config) => {

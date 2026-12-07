@@ -1,3 +1,4 @@
+import axios from "axios";
 
 import { mockTickets, mockTicketRules } from "../../mock/tickets.mock";
 
@@ -10,13 +11,14 @@ import type {
   PageResult,
 } from "../../types/ticket";
 
-const API_BASE_URL =
-  process.env.REACT_APP_API_URL || "http://localhost:5201";
-
-const COUNTER_ID = 1;
-
 const TICKET_KEY = "qms_tickets";
 const RULE_KEY = "qms_ticket_rules";
+
+// Đường dẫn API quy tắc cấp số. Đổi ở một chỗ này khi backend đổi route
+// (ví dụ ticket-rules/get, ticket-rules/update).
+const FORMULA_ENDPOINT = "/api/NumberFomular";
+const FORMULA_ALL = `${FORMULA_ENDPOINT}/All`;
+const FORMULA_UPDATE = `${FORMULA_ENDPOINT}/ticket-rules/update`;
 
 // ==================== API TYPES ====================
 
@@ -54,122 +56,184 @@ export interface ApiTicket {
   counterName: string;
 }
 
-// Dữ liệu quy tắc cấp số từ API NumberFomular
-export interface ApiNumberFormula {
+// Dữ liệu thiết bị từ API /api/Device/getAll
+export interface ApiDevice {
+  deviceId: number;
+  deviceCode: string;
+  deviceName: string;
+  deviceType: string;
+  availability: string;
+  connectionStatus: string;
+  ipAddress?: string | null;
+  serviceIds: string[];
+  counterIds: string[];
+}
+
+// Phản hồi của API POST /api/Kiosk/ticket/{serviceId}
+export interface IssuedTicketResponse {
+  ticketNumber: string;
+  serviceName: string;
+  issuedAt: string;
+  expiresAt: string;
+  waitMinutes: number;
+  qrValue: string;
+}
+
+export interface ApiTicketRule {
   id: number;
   serviceId: number;
-  numberType: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  startNumber: number;
-  endNumber: number;
-  isDailyLimitEnabled: boolean;
-  dailyEndNumber: number | null;
-  limitDay: string | null;
-  sequenceMode: string | null;
-  service: unknown | null;
+  name: string;
+  code: string;
+  prefix: string;
+  start: number;
+  end: number;
+  currentNumber: number;
 }
 
-// ==================== API REQUEST ====================
+export interface ApiTicketRulesSettings {
+  prefixMode: string;
+  customPrefix: string;
+  useServiceCode: boolean;
+  rangeMode: string;
+  systemStartNumber: number;
+  systemEndNumber: number;
+  systemCurrentNumber: number;
+  rules: ApiTicketRule[];
+}
 
-// GET request
-async function apiRequest<T>(endpoint: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
+export interface UpdateTicketRulesRequest {
+  prefixMode: string;
+  customPrefix: string;
+  useServiceCode: boolean;
+  rangeMode: string;
+  rules: Array<{
+    serviceId: number;
+    prefix: string;
+    startNumber: number;
+    endNumber: number;
+  }>;
+}
+
+export interface ApiService {
+  id: number;
+  serviceId?: string | null;
+  serviceName?: string | null;
+}
+
+// ==================== HELPERS ====================
+
+// Lấy thông báo lỗi dễ đọc từ lỗi axios
+export function getApiErrorMessage(
+  error: unknown,
+  fallback = "Đã có lỗi xảy ra.",
+): string {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data;
+
+    if (typeof data === "string" && data) return data;
+
+    if (data && typeof data === "object") {
+      const body = data as Record<string, unknown>;
+      if (typeof body.message === "string") return body.message;
+      if (typeof body.title === "string") return body.title;
+    }
+
+    return error.message || fallback;
+  }
+
+  return error instanceof Error ? error.message : fallback;
+}
+
+// API có thể trả về mảng trực tiếp hoặc object chứa items/data/results
+function extractArray<T>(response: unknown): T[] {
+  if (Array.isArray(response)) {
+    return response as T[];
+  }
+
+  if (response && typeof response === "object") {
+    const data = response as Record<string, unknown>;
+
+    if (Array.isArray(data.items)) return data.items as T[];
+    if (Array.isArray(data.data)) return data.data as T[];
+    if (Array.isArray(data.results)) return data.results as T[];
+  }
+
+  return [];
+}
+
+function parseTicketRulesSettings(response: unknown): ApiTicketRulesSettings {
+  if (!response || typeof response !== "object") {
+    throw new Error("Dữ liệu cài đặt quy tắc cấp số không hợp lệ.");
+  }
+
+  const data = response as Record<string, unknown>;
+
+  if (
+    typeof data.prefixMode !== "string" ||
+    typeof data.customPrefix !== "string" ||
+    typeof data.useServiceCode !== "boolean" ||
+    typeof data.rangeMode !== "string" ||
+    typeof data.systemStartNumber !== "number" ||
+    typeof data.systemEndNumber !== "number" ||
+    typeof data.systemCurrentNumber !== "number" ||
+    !Array.isArray(data.rules)
+  ) {
+    throw new Error("Dữ liệu cài đặt quy tắc cấp số không hợp lệ.");
+  }
+
+  const rules = data.rules.map((item): ApiTicketRule => {
+    if (!item || typeof item !== "object") {
+      throw new Error("Dữ liệu quy tắc cấp số không hợp lệ.");
+    }
+
+    const rule = item as Record<string, unknown>;
+
+    if (
+      typeof rule.id !== "number" ||
+      typeof rule.serviceId !== "number" ||
+      typeof rule.name !== "string" ||
+      typeof rule.code !== "string" ||
+      typeof rule.prefix !== "string" ||
+      typeof rule.start !== "number" ||
+      typeof rule.end !== "number" ||
+      typeof rule.currentNumber !== "number"
+    ) {
+      throw new Error("Dữ liệu quy tắc cấp số không hợp lệ.");
+    }
+
+    return {
+      id: rule.id,
+      serviceId: rule.serviceId,
+      name: rule.name,
+      code: rule.code,
+      prefix: rule.prefix,
+      start: rule.start,
+      end: rule.end,
+      currentNumber: rule.currentNumber,
+    };
   });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-
-    throw new Error(
-      `API ${response.status}: ${errorText || response.statusText}`,
-    );
-  }
-
-  return response.json() as Promise<T>;
+  return {
+    prefixMode: data.prefixMode,
+    customPrefix: data.customPrefix,
+    useServiceCode: data.useServiceCode,
+    rangeMode: data.rangeMode,
+    systemStartNumber: data.systemStartNumber,
+    systemEndNumber: data.systemEndNumber,
+    systemCurrentNumber: data.systemCurrentNumber,
+    rules,
+  };
 }
-
-// POST request không có body
-async function apiPost(endpoint: string): Promise<unknown> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-    },
-  });
-
-  const responseText = await response.text();
-
-  if (!response.ok) {
-    throw new Error(
-      `API ${response.status}: ${responseText || response.statusText}`,
-    );
-  }
-
-  if (!responseText) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(responseText) as unknown;
-  } catch {
-    return responseText;
-  }
-}
-
-// PUT request có JSON body
-async function apiPutJson<T>(
-  endpoint: string,
-  body: unknown,
-): Promise<T | null> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "PUT",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-
-  const responseText = await response.text();
-
-  if (!response.ok) {
-    throw new Error(
-      `API ${response.status}: ${responseText || response.statusText}`,
-    );
-  }
-
-  if (!responseText) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(responseText) as T;
-  } catch {
-    return null;
-  }
-}
-
-// ==================== FILTER HELPERS ====================
 
 // Chuyển ngày YYYY-MM-DD thành định dạng DateTime API nhận được
-function normalizeDateTime(
-  date: string,
-  isEndDate = false,
-): string {
+function normalizeDateTime(date: string, isEndDate = false): string {
   if (!date) return date;
 
-  // Nếu đã là DateTime thì giữ nguyên
   if (date.includes("T")) {
     return date;
   }
 
-  return isEndDate
-    ? `${date}T23:59:59`
-    : `${date}T00:00:00`;
+  return isEndDate ? `${date}T23:59:59` : `${date}T00:00:00`;
 }
 
 // ==================== LOCAL STORAGE ====================
@@ -195,10 +259,7 @@ function saveStorage<T>(key: string, value: T): void {
 }
 
 function getTickets(): Ticket[] {
-  const storedTickets = readStorage<unknown>(
-    TICKET_KEY,
-    mockTickets,
-  );
+  const storedTickets = readStorage<unknown>(TICKET_KEY, mockTickets);
 
   if (!Array.isArray(storedTickets) || storedTickets.length === 0) {
     saveStorage(TICKET_KEY, [...mockTickets]);
@@ -209,10 +270,7 @@ function getTickets(): Ticket[] {
 }
 
 function getRules(): TicketRule[] {
-  const storedRules = readStorage<unknown>(
-    RULE_KEY,
-    mockTicketRules,
-  );
+  const storedRules = readStorage<unknown>(RULE_KEY, mockTicketRules);
 
   if (!Array.isArray(storedRules) || storedRules.length === 0) {
     saveStorage(RULE_KEY, [...mockTicketRules]);
@@ -247,9 +305,11 @@ function matchesDate(
 export const ticketService = {
   // API 1: Dashboard thống kê
   async getDashboardStatus(): Promise<TicketDashboardStatus> {
-    return apiRequest<TicketDashboardStatus>(
+    const { data } = await axios.get<TicketDashboardStatus>(
       "/api/Dashboard/tickets/status",
     );
+
+    return data;
   },
 
   // API 2: Danh sách phiếu cấp số toàn hệ thống
@@ -258,95 +318,95 @@ export const ticketService = {
     page = 1,
     pageSize = 10,
   ): Promise<ApiPageResult<ApiTicket>> {
-    const params = new URLSearchParams();
-
-    params.append("page", String(page));
-    params.append("pageSize", String(pageSize));
+    const params: Record<string, string | number> = {
+      page,
+      pageSize,
+    };
 
     if (filters.keyword?.trim()) {
-      params.append("keyword", filters.keyword.trim());
+      params.keyword = filters.keyword.trim();
     }
 
     if (filters.serviceName?.trim()) {
-      params.append("serviceName", filters.serviceName.trim());
+      params.serviceName = filters.serviceName.trim();
     }
 
     if (filters.status) {
-      params.append("status", String(filters.status));
+      params.status = String(filters.status);
     }
 
     if (filters.startDate) {
-      params.append(
-        "startDate",
-        normalizeDateTime(filters.startDate),
-      );
+      params.startDate = normalizeDateTime(filters.startDate);
     }
 
     if (filters.endDate) {
-      params.append(
-        "endDate",
-        normalizeDateTime(filters.endDate, true),
-      );
+      params.endDate = normalizeDateTime(filters.endDate, true);
     }
 
-    return apiRequest<ApiPageResult<ApiTicket>>(
-      `/api/Stickers/tickets?${params.toString()}`,
+    const { data } = await axios.get<ApiPageResult<ApiTicket>>(
+      "/api/Stickers/tickets",
+      { params },
+    );
+
+    return data;
+  },
+
+  // API 3a: Lấy danh sách kiosk đang kết nối để chọn thiết bị cấp số
+  async getKiosksApi(): Promise<ApiDevice[]> {
+    const { data } = await axios.get<unknown>("/api/Device/getAll");
+
+    return extractArray<ApiDevice>(data).filter(
+      (device) =>
+        device.deviceType?.toLowerCase() === "kiosk" &&
+        device.connectionStatus?.toLowerCase() === "connected",
     );
   },
 
-  // API 3: Cấp số mới
+  // API 3b: Cấp số mới
+  // kioskDeviceId là MÃ thiết bị (ví dụ "DEV001"), không phải ID số.
   async issueTicketApi(
     serviceId: number,
-    counterId = COUNTER_ID,
-  ): Promise<unknown> {
+    kioskDeviceId: string,
+  ): Promise<IssuedTicketResponse> {
     if (!Number.isInteger(serviceId) || serviceId <= 0) {
       throw new Error("ID dịch vụ không hợp lệ.");
     }
 
-    let userId = 4;
-    try {
-      const token = localStorage.getItem("accessToken") ?? "";
-      const payload = JSON.parse(atob(token.split(".")[1]));
-      userId = Number(payload?.UserId) || 4;
-    } catch {
-      // dùng giá trị mặc định
+    if (!kioskDeviceId) {
+      throw new Error("Chưa chọn thiết bị kiosk để cấp số.");
     }
 
-    return apiPost(
-      `/api/Kiosk/ticket/${serviceId}?counterId=${counterId}&userId=${userId}`,
+    const { data } = await axios.post<IssuedTicketResponse>(
+      `/api/Kiosk/ticket/${serviceId}`,
+      null,
+      { params: { kioskDeviceId } },
     );
+
+    return data;
   },
 
   // ==================== NUMBER FORMULAR API ====================
 
-  // Lấy toàn bộ quy tắc cấp số từ backend
-  async getNumberFormulasApi(): Promise<ApiNumberFormula[]> {
-    return apiRequest<ApiNumberFormula[]>(
-      "/api/NumberFomular/All",
-    );
+  async getTicketRulesSettingsApi(): Promise<ApiTicketRulesSettings> {
+    const { data } = await axios.get<unknown>(FORMULA_ALL);
+
+    return parseTicketRulesSettings(data);
   },
 
-  // Cập nhật một quy tắc cấp số
-  async updateNumberFormulaApi(
-    formula: ApiNumberFormula,
+  // Lấy danh sách dịch vụ để hiển thị tên/mã dịch vụ
+  async getServicesApi(): Promise<ApiService[]> {
+    const { data } = await axios.get<unknown>(
+      "/api/Services/getAllServices",
+      { params: { page: 1, pageSize: 100 } },
+    );
+
+    return extractArray<ApiService>(data);
+  },
+
+  async updateTicketRulesApi(
+    request: UpdateTicketRulesRequest,
   ): Promise<void> {
-    if (!formula.id || formula.id <= 0) {
-      throw new Error("ID quy tắc cấp số không hợp lệ.");
-    }
-
-    await apiPutJson(
-      `/api/NumberFomular?id=${formula.id}`,
-      formula,
-    );
-  },
-
-  // Đặt lại bộ đếm của một quy tắc
-  async resetNumberFormulaApi(id: number): Promise<void> {
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new Error("ID quy tắc cấp số không hợp lệ.");
-    }
-
-    await apiPost(`/api/NumberFomular/reset?id=${id}`);
+    await axios.put(FORMULA_UPDATE, request);
   },
 
   // ==================== CÁC HÀM LOCAL CŨ ====================
@@ -387,9 +447,7 @@ export const ticketService = {
     }
 
     if (filters.status) {
-      result = result.filter(
-        (ticket) => ticket.status === filters.status,
-      );
+      result = result.filter((ticket) => ticket.status === filters.status);
     }
 
     result = result.filter((ticket) =>
@@ -419,9 +477,7 @@ export const ticketService = {
     const tickets = getTickets();
     const rules = getRules();
 
-    const rule = rules.find(
-      (r) => r.serviceName === serviceName,
-    );
+    const rule = rules.find((r) => r.serviceName === serviceName);
 
     if (!rule) {
       throw new Error("Không tìm thấy quy tắc cấp số của dịch vụ.");
@@ -431,9 +487,7 @@ export const ticketService = {
       throw new Error("Dải số của dịch vụ đã hết.");
     }
 
-    const number = `${rule.prefix}${String(
-      rule.currentNumber,
-    ).padStart(4, "0")}`;
+    const number = `${rule.prefix}${String(rule.currentNumber).padStart(4, "0")}`;
 
     const now = new Date();
 
@@ -457,9 +511,7 @@ export const ticketService = {
     saveStorage(TICKET_KEY, [newTicket, ...tickets]);
 
     const updatedRules = rules.map((r) =>
-      r.id === rule.id
-        ? { ...r, currentNumber: r.currentNumber + 1 }
-        : r,
+      r.id === rule.id ? { ...r, currentNumber: r.currentNumber + 1 } : r,
     );
 
     saveStorage(RULE_KEY, updatedRules);

@@ -47,30 +47,28 @@ const ResetRangeModal: React.FC<Props> = ({
     setLoading(true);
 
     try {
-      // Bước 1: Lấy danh sách quy tắc từ backend
-      const formulas = await ticketService.getNumberFormulasApi();
+      const settings = await ticketService.getTicketRulesSettingsApi();
 
-      if (!formulas || formulas.length === 0) {
+      if (settings.rules.length === 0) {
         throw new Error("Không tìm thấy quy tắc cấp số trên hệ thống.");
       }
 
-      // Bước 2: Cập nhật dải số cho từng quy tắc
-      for (const formula of formulas) {
-        const updatedFormula = {
-          ...formula,
+      await ticketService.updateTicketRulesApi({
+        prefixMode: settings.prefixMode,
+        customPrefix: settings.customPrefix,
+        useServiceCode: settings.useServiceCode,
+        rangeMode: settings.rangeMode,
+        rules: settings.rules.map((rule) => ({
+          serviceId: rule.serviceId,
+          prefix: rule.prefix,
           startNumber: values.startNumber,
           endNumber: values.endNumber,
-        };
+        })),
+      });
 
-        await ticketService.updateNumberFormulaApi(updatedFormula);
-      }
-
-      // Bước 3: Đặt lại bộ đếm sau khi cập nhật dải số
-      for (const formula of formulas) {
-        await ticketService.resetNumberFormulaApi(formula.id);
-      }
-
-      message.success("Thiết lập và đặt lại dải số thành công.");
+      message.success(
+        "Đã lưu dải số. Bộ đếm hiện tại chưa được đặt lại vì backend chưa có API reset.",
+      );
 
       form.resetFields();
       onSuccess();

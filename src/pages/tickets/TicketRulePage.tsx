@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from "react";
 import {
   Button,
@@ -16,35 +15,19 @@ import {
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 
+import {
+  ticketService,
+  getApiErrorMessage,
+} from "../../api/services/ticketService";
+import type {
+  ApiTicketRule,
+  UpdateTicketRulesRequest,
+} from "../../api/services/ticketService";
+
 import styles from "./TicketRulesPage.module.css";
 
 type PrefixMode = "none" | "prefix" | "suffix" | "custom";
 type NumberRangeMode = "independent" | "system";
-
-interface ApiService {
-  id: number;
-  serviceId?: string | null;
-  serviceName?: string | null;
-}
-
-interface ApiNumberFormula {
-  id: number;
-  serviceId: number;
-  numberType: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  startNumber: number;
-  endNumber: number;
-  isDailyLimitEnabled: boolean;
-  dailyEndNumber: number | null;
-  limitDay: string;
-  sequenceMode: string | null;
-  service?: {
-    id?: number;
-    serviceId?: string | null;
-    serviceName?: string | null;
-  } | null;
-}
 
 interface ServiceRule {
   id: number;
@@ -54,96 +37,14 @@ interface ServiceRule {
   prefix: string;
   start: number;
   end: number;
-  formula: ApiNumberFormula;
+  formula: ApiTicketRule;
 }
 
-interface PreviewResponse {
-  serviceId: number;
-  previewNumber: string;
-}
-
-const API_BASE_URL =
-  process.env.REACT_APP_API_URL || "http://localhost:5201";
-
-// ==================== API HELPERS ====================
-
-async function apiGet<T>(endpoint: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
-  });
-
-  const responseText = await response.text();
-
-  if (!response.ok) {
-    throw new Error(
-      `API ${response.status}: ${responseText || response.statusText}`,
-    );
-  }
-
-  return responseText ? (JSON.parse(responseText) as T) : (null as T);
-}
-
-async function apiSend<T>(
-  endpoint: string,
-  method: "POST" | "PUT",
-  body?: unknown,
-): Promise<T | null> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method,
-    headers: {
-      Accept: "application/json",
-      ...(body !== undefined
-        ? { "Content-Type": "application/json" }
-        : {}),
-    },
-    ...(body !== undefined
-      ? { body: JSON.stringify(body) }
-      : {}),
-  });
-
-  const responseText = await response.text();
-
-  if (!response.ok) {
-    throw new Error(
-      `API ${response.status}: ${responseText || response.statusText}`,
-    );
-  }
-
-  if (!responseText) return null;
-
-  try {
-    return JSON.parse(responseText) as T;
-  } catch {
-    return null;
-  }
-}
-
-// API có thể trả về mảng trực tiếp hoặc object chứa items/data
-function extractArray<T>(response: unknown): T[] {
-  if (Array.isArray(response)) {
-    return response as T[];
-  }
-
-  if (response && typeof response === "object") {
-    const data = response as Record<string, unknown>;
-
-    if (Array.isArray(data.items)) {
-      return data.items as T[];
-    }
-
-    if (Array.isArray(data.data)) {
-      return data.data as T[];
-    }
-
-    if (Array.isArray(data.results)) {
-      return data.results as T[];
-    }
-  }
-
-  return [];
+interface RuleSettingsForm {
+  prefixMode: PrefixMode;
+  customPrefix: string;
+  useServiceCode: boolean;
+  rangeMode: NumberRangeMode;
 }
 
 // ==================== PAGE ====================
@@ -168,13 +69,17 @@ const TicketRulesPage: React.FC = () => {
   const [previewRule, setPreviewRule] =
     useState<ServiceRule | null>(null);
 
-  const [previewNumber, setPreviewNumber] = useState("");
-
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [previewLoading, setPreviewLoading] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
+  const [originalSettings, setOriginalSettings] =
+    useState<RuleSettingsForm>({
+      prefixMode: "prefix",
+      customPrefix: "",
+      useServiceCode: false,
+      rangeMode: "independent",
+    });
 
   const pageSize = 7;
 
@@ -184,22 +89,31 @@ const TicketRulesPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const [formulaResponse, serviceResponse] = await Promise.all([
-        apiGet<unknown>("/api/NumberFomular/All"),
-        apiGet<unknown>(
-          "/api/Services/getAllServices?page=1&pageSize=100",
-        ),
-      ]);
+      const settings = await ticketService.getTicketRulesSettingsApi();
+      const loadedPrefixMode: PrefixMode = [
+        "none",
+        "prefix",
+        "suffix",
+        "custom",
+      ].includes(settings.prefixMode)
+        ? (settings.prefixMode as PrefixMode)
+        : "prefix";
+      const loadedRangeMode: NumberRangeMode =
+        settings.rangeMode === "system" ? "system" : "independent";
+      const loadedSettings: RuleSettingsForm = {
+        prefixMode: loadedPrefixMode,
+        customPrefix: settings.customPrefix,
+        useServiceCode: settings.useServiceCode,
+        rangeMode: loadedRangeMode,
+      };
 
-      const formulas = extractArray<ApiNumberFormula>(
-        formulaResponse,
-      );
+      setPrefixMode(loadedSettings.prefixMode);
+      setCustomPrefix(loadedSettings.customPrefix);
+      setCustomPrefixEnabled(loadedSettings.useServiceCode);
+      setRangeMode(loadedSettings.rangeMode);
+      setOriginalSettings(loadedSettings);
 
-      const services = extractArray<ApiService>(
-        serviceResponse,
-      );
-
-      if (formulas.length === 0) {
+      if (settings.rules.length === 0) {
         setRules([]);
         setOriginalRules([]);
         setPreviewRule(null);
@@ -207,36 +121,18 @@ const TicketRulesPage: React.FC = () => {
         return;
       }
 
-      const serviceMap = new Map<number, ApiService>();
-
-      services.forEach((service) => {
-        serviceMap.set(service.id, service);
-      });
-
-      const mappedRules: ServiceRule[] = formulas.map((formula) => {
-        const service = serviceMap.get(formula.serviceId);
-
-        const serviceName =
-          formula.service?.serviceName ||
-          service?.serviceName ||
-          `Dịch vụ ${formula.serviceId}`;
-
-        const serviceCode =
-          formula.service?.serviceId ||
-          service?.serviceId ||
-          "";
-
-        return {
+      const mappedRules: ServiceRule[] = settings.rules.map(
+        (formula) => ({
           id: formula.id,
           serviceId: formula.serviceId,
-          name: serviceName,
-          code: serviceCode,
-          prefix: formula.firstName || "",
-          start: formula.startNumber,
-          end: formula.endNumber,
+          name: formula.name,
+          code: formula.code,
+          prefix: formula.prefix,
+          start: formula.start,
+          end: formula.end,
           formula,
-        };
-      });
+        }),
+      );
 
       setRules(mappedRules);
       setOriginalRules(mappedRules);
@@ -245,49 +141,28 @@ const TicketRulesPage: React.FC = () => {
 
       if (mappedRules.length > 0) {
         setPreviewRule(mappedRules[0]);
-        await loadPreview(mappedRules[0].serviceId);
       }
     } catch (error) {
       console.error("Lỗi tải quy tắc cấp số:", error);
 
       message.error(
-        error instanceof Error
-          ? error.message
-          : "Không thể tải danh sách quy tắc cấp số.",
+        getApiErrorMessage(
+          error,
+          "Không thể tải danh sách quy tắc cấp số.",
+        ),
       );
     } finally {
       setLoading(false);
     }
   };
 
-  // ==================== API PREVIEW ====================
-
-  const loadPreview = async (serviceId: number) => {
-    if (!serviceId) return;
-
-    setPreviewLoading(true);
-
-    try {
-      const response = await apiGet<PreviewResponse>(
-        `/api/NumberFomular/Preview/${serviceId}`,
-      );
-
-      setPreviewNumber(response?.previewNumber || "");
-    } catch (error) {
-      console.error("Lỗi xem trước số:", error);
-      setPreviewNumber("");
-    } finally {
-      setPreviewLoading(false);
-    }
-  };
-
-  const handleSelectPreview = async (rule: ServiceRule) => {
+  const handleSelectPreview = (rule: ServiceRule) => {
     setPreviewRule(rule);
-    await loadPreview(rule.serviceId);
   };
 
   useEffect(() => {
     void loadRules();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ==================== PAGINATION ====================
@@ -323,25 +198,12 @@ const TicketRulesPage: React.FC = () => {
     const suffix =
       prefixMode === "suffix" ? customPrefix : "";
 
-    // Khi chưa chỉnh sửa cấu hình, ưu tiên số thực tế từ backend
-    const hasLocalChanges =
-      previewRule.start !==
-        previewRule.formula.startNumber ||
-      previewRule.end !==
-        previewRule.formula.endNumber ||
-      previewRule.prefix !==
-        (previewRule.formula.firstName || "");
+    const nextNumber = Math.max(
+      previewRule.start,
+      previewRule.formula.currentNumber + 1,
+    );
 
-    if (
-      !hasLocalChanges &&
-      prefixMode === "prefix" &&
-      !customPrefixEnabled &&
-      previewNumber
-    ) {
-      return previewNumber;
-    }
-
-    return `${prefix}${previewRule.start}${suffix}`;
+    return `${prefix}${nextNumber}${suffix}`;
   };
 
   // ==================== CHANGE RULE ====================
@@ -351,17 +213,12 @@ const TicketRulesPage: React.FC = () => {
     field: "prefix" | "start" | "end",
     value: string | number | null,
   ) => {
+    const nextValue =
+      field === "prefix" ? String(value ?? "") : Number(value ?? 0);
+
     setRules((previousRules) =>
       previousRules.map((rule) =>
-        rule.id === id
-          ? {
-              ...rule,
-              [field]:
-                field === "prefix"
-                  ? String(value ?? "")
-                  : Number(value ?? 0),
-            }
-          : rule,
+        rule.id === id ? { ...rule, [field]: nextValue } : rule,
       ),
     );
 
@@ -370,13 +227,7 @@ const TicketRulesPage: React.FC = () => {
         return previousRule;
       }
 
-      return {
-        ...previousRule,
-        [field]:
-          field === "prefix"
-            ? String(value ?? "")
-            : Number(value ?? 0),
-      };
+      return { ...previousRule, [field]: nextValue };
     });
   };
 
@@ -394,10 +245,10 @@ const TicketRulesPage: React.FC = () => {
     setPreviewRule((previousRule) =>
       previousRule
         ? {
-            ...previousRule,
-            start: 999,
-            end: 999,
-          }
+          ...previousRule,
+          start: 999,
+          end: 999,
+        }
         : null,
     );
 
@@ -431,45 +282,29 @@ const TicketRulesPage: React.FC = () => {
     setSaving(true);
 
     try {
-      // Bước 1: Cập nhật các quy tắc bằng API PUT
-      for (const rule of rules) {
-        const updatedFormula: ApiNumberFormula = {
-          ...rule.formula,
-          firstName:
+      const request: UpdateTicketRulesRequest = {
+        prefixMode,
+        customPrefix,
+        useServiceCode: customPrefixEnabled,
+        rangeMode,
+        rules: rules.map((rule) => ({
+          serviceId: rule.serviceId,
+          prefix:
             prefixMode === "none"
               ? ""
               : prefixMode === "suffix"
-                ? rule.formula.firstName
+                ? rule.formula.prefix
                 : prefixMode === "custom"
                   ? customPrefix
                   : customPrefixEnabled
                     ? rule.code
                     : rule.prefix,
-          lastName:
-            prefixMode === "suffix"
-              ? customPrefix
-              : rule.formula.lastName,
           startNumber: rule.start,
           endNumber: rule.end,
-        };
+        })),
+      };
 
-        await apiSend(
-          `/api/NumberFomular?id=${rule.id}`,
-          "PUT",
-          updatedFormula,
-        );
-      }
-
-      // Bước 2: Chuyển sang chế độ dùng chung nếu người dùng chọn
-      if (rangeMode === "system") {
-        const formulaIds = rules.map((rule) => rule.id);
-
-        await apiSend(
-          "/api/NumberFomular/covert-to-shared",
-          "POST",
-          formulaIds,
-        );
-      }
+      await ticketService.updateTicketRulesApi(request);
 
       message.success("Lưu quy tắc cấp số thành công.");
 
@@ -479,9 +314,7 @@ const TicketRulesPage: React.FC = () => {
       console.error("Lỗi lưu quy tắc cấp số:", error);
 
       message.error(
-        error instanceof Error
-          ? error.message
-          : "Không thể lưu quy tắc cấp số.",
+        getApiErrorMessage(error, "Không thể lưu quy tắc cấp số."),
       );
     } finally {
       setSaving(false);
@@ -493,16 +326,15 @@ const TicketRulesPage: React.FC = () => {
   const handleCancel = () => {
     setRules(originalRules);
 
-    setPrefixMode("prefix");
-    setCustomPrefixEnabled(false);
-    setCustomPrefix("");
-    setRangeMode("independent");
+    setPrefixMode(originalSettings.prefixMode);
+    setCustomPrefixEnabled(originalSettings.useServiceCode);
+    setCustomPrefix(originalSettings.customPrefix);
+    setRangeMode(originalSettings.rangeMode);
 
     setCurrentPage(1);
 
     if (originalRules.length > 0) {
       setPreviewRule(originalRules[0]);
-      void loadPreview(originalRules[0].serviceId);
     }
 
     message.info("Đã hủy các thay đổi chưa lưu.");
@@ -549,40 +381,29 @@ const TicketRulesPage: React.FC = () => {
                 }}
                 className={styles.prefixOptions}
               >
-                <Radio.Button value="none">
-                  Không có
-                </Radio.Button>
-
-                <Radio.Button value="prefix">
-                  Tiền tố
-                </Radio.Button>
-
-                <Radio.Button value="suffix">
-                  Hậu tố
-                </Radio.Button>
-
-                <Radio.Button value="custom">
-                  Tùy chỉnh
-                </Radio.Button>
+                <Radio.Button value="none">Không có</Radio.Button>
+                <Radio.Button value="prefix">Tiền tố</Radio.Button>
+                <Radio.Button value="suffix">Hậu tố</Radio.Button>
+                <Radio.Button value="custom">Tùy chỉnh</Radio.Button>
               </Radio.Group>
 
               {(prefixMode === "custom" ||
                 prefixMode === "suffix") && (
-                <div className={styles.customPrefix}>
-                  <Input
-                    value={customPrefix}
-                    placeholder={
-                      prefixMode === "suffix"
-                        ? "Nhập hậu tố"
-                        : "Nhập tiền tố tùy chỉnh"
-                    }
-                    maxLength={10}
-                    onChange={(event) =>
-                      setCustomPrefix(event.target.value)
-                    }
-                  />
-                </div>
-              )}
+                  <div className={styles.customPrefix}>
+                    <Input
+                      value={customPrefix}
+                      placeholder={
+                        prefixMode === "suffix"
+                          ? "Nhập hậu tố"
+                          : "Nhập tiền tố tùy chỉnh"
+                      }
+                      maxLength={10}
+                      onChange={(event) =>
+                        setCustomPrefix(event.target.value)
+                      }
+                    />
+                  </div>
+                )}
 
               <div className={styles.customToggle}>
                 <span>Mặc định sử dụng mã dịch vụ</span>
@@ -643,7 +464,7 @@ const TicketRulesPage: React.FC = () => {
                     <tr
                       key={rule.id}
                       onClick={() => {
-                        void handleSelectPreview(rule);
+                        handleSelectPreview(rule);
                       }}
                       style={{ cursor: "pointer" }}
                     >
@@ -682,11 +503,7 @@ const TicketRulesPage: React.FC = () => {
                             event.stopPropagation()
                           }
                           onChange={(value) =>
-                            handleRuleChange(
-                              rule.id,
-                              "start",
-                              value,
-                            )
+                            handleRuleChange(rule.id, "start", value)
                           }
                         />
                       </td>
@@ -701,11 +518,7 @@ const TicketRulesPage: React.FC = () => {
                             event.stopPropagation()
                           }
                           onChange={(value) =>
-                            handleRuleChange(
-                              rule.id,
-                              "end",
-                              value,
-                            )
+                            handleRuleChange(rule.id, "end", value)
                           }
                         />
                       </td>
@@ -730,8 +543,7 @@ const TicketRulesPage: React.FC = () => {
             {/* Phân trang */}
             <div className={styles.tableFooter}>
               <div className={styles.pageSize}>
-                Đang hiển thị{" "}
-                <span>{pagedRules.length}</span> kết quả
+                Đang hiển thị <span>{pagedRules.length}</span> kết quả
               </div>
 
               <div className={styles.pagination}>
@@ -803,11 +615,7 @@ const TicketRulesPage: React.FC = () => {
               </div>
 
               <div className={styles.previewNumber}>
-                {previewLoading ? (
-                  <Spin size="small" />
-                ) : (
-                  getPreviewNumber()
-                )}
+                {getPreviewNumber()}
               </div>
 
               <div className={styles.previewService}>
@@ -833,12 +641,9 @@ const TicketRulesPage: React.FC = () => {
               <div className={styles.qrSection}>
                 <div className={styles.qrCode}>
                   <div className={styles.qrPattern}>
-                    {Array.from(
-                      { length: 25 },
-                      (_, index) => (
-                        <span key={index} />
-                      ),
-                    )}
+                    {Array.from({ length: 25 }, (_, index) => (
+                      <span key={index} />
+                    ))}
                   </div>
                 </div>
 

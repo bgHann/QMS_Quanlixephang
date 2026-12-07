@@ -13,6 +13,7 @@ import { serviceService } from "../../api/services/serviceService";
 import type { ApiService } from "../../api/services/serviceService";
 
 import { ticketService } from "../../api/services/ticketService";
+import type { ApiDevice } from "../../api/services/ticketService";
 
 interface Props {
   open: boolean;
@@ -22,6 +23,7 @@ interface Props {
 
 interface IssueTicketValues {
   serviceId: number;
+  kioskDeviceId: string;
 }
 
 const IssueTicketModal: React.FC<Props> = ({
@@ -32,32 +34,40 @@ const IssueTicketModal: React.FC<Props> = ({
   const [form] = Form.useForm<IssueTicketValues>();
 
   const [services, setServices] = useState<ApiService[]>([]);
+  const [kiosks, setKiosks] = useState<ApiDevice[]>([]);
   const [loadingServices, setLoadingServices] = useState(false);
+  const [loadingKiosks, setLoadingKiosks] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Lấy danh sách dịch vụ từ backend khi mở modal
+  // Lấy danh sách dịch vụ và kiosk đang kết nối từ backend khi mở modal
   useEffect(() => {
     if (!open) return;
 
-    const fetchServices = async () => {
+    const fetchOptions = async () => {
       try {
         setLoadingServices(true);
+        setLoadingKiosks(true);
 
-        const result = await serviceService.getActiveApiServices();
+        const [serviceResult, kioskResult] = await Promise.all([
+          serviceService.getActiveApiServices(),
+          ticketService.getKiosksApi(),
+        ]);
 
-        setServices(result);
+        setServices(serviceResult);
+        setKiosks(kioskResult);
       } catch (error) {
         message.error(
           error instanceof Error
             ? error.message
-            : "Không thể tải danh sách dịch vụ.",
+            : "Không thể tải danh sách dịch vụ và kiosk.",
         );
       } finally {
         setLoadingServices(false);
+        setLoadingKiosks(false);
       }
     };
 
-    fetchServices();
+    fetchOptions();
   }, [open]);
 
   // Đóng modal
@@ -71,7 +81,10 @@ const IssueTicketModal: React.FC<Props> = ({
     try {
       setLoading(true);
 
-      await ticketService.issueTicketApi(values.serviceId);
+      await ticketService.issueTicketApi(
+        values.serviceId,
+        values.kioskDeviceId,
+      );
 
       const selectedService = services.find(
         (service) => service.id === values.serviceId,
@@ -139,6 +152,34 @@ const IssueTicketModal: React.FC<Props> = ({
           />
         </Form.Item>
 
+        <Form.Item
+          name="kioskDeviceId"
+          label="Thiết bị kiosk"
+          rules={[
+            {
+              required: true,
+              message: "Vui lòng chọn thiết bị kiosk",
+            },
+          ]}
+        >
+          <Select
+            placeholder="Chọn thiết bị kiosk"
+            loading={loadingKiosks}
+            disabled={loadingKiosks || loading}
+            showSearch
+            optionFilterProp="label"
+            options={kiosks.map((kiosk) => ({
+              label: `${kiosk.deviceName} (${kiosk.deviceCode})`,
+              value: kiosk.deviceCode,
+            }))}
+            notFoundContent={
+              loadingKiosks
+                ? "Đang tải kiosk..."
+                : "Không có kiosk đang kết nối"
+            }
+          />
+        </Form.Item>
+
         <div
           style={{
             display: "flex",
@@ -157,7 +198,12 @@ const IssueTicketModal: React.FC<Props> = ({
             type="primary"
             htmlType="submit"
             loading={loading}
-            disabled={loadingServices || services.length === 0}
+            disabled={
+              loadingServices ||
+              loadingKiosks ||
+              services.length === 0 ||
+              kiosks.length === 0
+            }
             style={{
               background: "#ff7900",
               borderColor: "#ff7900",

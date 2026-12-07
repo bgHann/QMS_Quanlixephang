@@ -1,3 +1,4 @@
+import axios from "axios";
 
 import type {
   Review,
@@ -10,13 +11,6 @@ import {
   mockReviews,
   mockReviewTemplates,
 } from "../../mock/reviews.mock";
-
-// =====================================
-// API CONFIG
-// =====================================
-
-const API_BASE_URL =
-  process.env.REACT_APP_API_URL || "http://localhost:5201";
 
 // =====================================
 // API TYPES
@@ -68,47 +62,6 @@ export interface DisplayConfig {
 export interface DisplayColor {
   name: string;
   hex: string;
-}
-
-// =====================================
-// API REQUEST
-// =====================================
-
-async function apiGet<T>(endpoint: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-
-    throw new Error(
-      `API ${response.status}: ${errorText || response.statusText}`,
-    );
-  }
-
-  return response.json() as Promise<T>;
-}
-
-async function apiPutFormData(
-  endpoint: string,
-  formData: FormData,
-): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "PUT",
-    body: formData,
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-
-    throw new Error(
-      `API ${response.status}: ${errorText || response.statusText}`,
-    );
-  }
 }
 
 // =====================================
@@ -175,75 +128,58 @@ function normalizeDate(date: string): string {
 // =====================================
 
 export const reviewService = {
-  // =====================================
-  // API: DANH SÁCH DỊCH VỤ
   // GET /api/Services/getAllServices
-  // =====================================
-
   async getApiServices(): Promise<ApiServiceItem[]> {
-    const result = await apiGet<ApiServiceResponse>(
-      "/api/Services/getAllServices?page=1&pageSize=100",
+    const { data } = await axios.get<ApiServiceResponse>(
+      "/api/Services/getAllServices",
+      { params: { page: 1, pageSize: 100 } },
     );
 
-    if (!result || !Array.isArray(result.items)) {
+    if (!data || !Array.isArray(data.items)) {
       throw new Error("Dữ liệu danh sách dịch vụ không hợp lệ.");
     }
 
-    return result.items.filter(
+    return data.items.filter(
       (service) => service.status?.toLowerCase() === "active",
     );
   },
 
-  // =====================================
-  // API: DANH SÁCH QUẦY
   // GET /api/Counters
-  // =====================================
-
   async getApiCounters(): Promise<ApiCounterItem[]> {
-    const result = await apiGet<ApiCounterResponse>(
+    const { data } = await axios.get<ApiCounterResponse>(
       "/api/Counters",
     );
 
-    if (!result || !Array.isArray(result.items)) {
+    if (!data || !Array.isArray(data.items)) {
       throw new Error("Dữ liệu danh sách quầy không hợp lệ.");
     }
 
-    return result.items;
+    return data.items;
   },
 
-  // =====================================
-  // API: CẤU HÌNH HIỂN THỊ
   // GET /alta-api/api/configs/display
-  // =====================================
-
   async getDisplayConfig(): Promise<DisplayConfig> {
-    return apiGet<DisplayConfig>(
+    const { data } = await axios.get<DisplayConfig>(
       "/alta-api/api/configs/display",
     );
+
+    return data;
   },
 
-  // =====================================
-  // API: DANH SÁCH MÀU
   // GET /alta-api/api/configs/display/colors
-  // =====================================
-
   async getDisplayColors(): Promise<DisplayColor[]> {
-    const result = await apiGet<DisplayColor[]>(
+    const { data } = await axios.get<DisplayColor[]>(
       "/alta-api/api/configs/display/colors",
     );
 
-    if (!Array.isArray(result)) {
+    if (!Array.isArray(data)) {
       throw new Error("Dữ liệu màu cấu hình không hợp lệ.");
     }
 
-    return result;
+    return data;
   },
 
-  // =====================================
-  // API: CẬP NHẬT CẤU HÌNH HIỂN THỊ
   // PUT /alta-api/api/configs/display
-  // =====================================
-
   async updateDisplayConfig(data: {
     unitName: string;
     bannerText: string;
@@ -271,22 +207,16 @@ export const reviewService = {
       formData.append("LogoFile", data.logoFile);
     }
 
-    await apiPutFormData(
-      "/alta-api/api/configs/display",
-      formData,
-    );
+    // axios tự đặt Content-Type multipart cho FormData
+    await axios.put("/alta-api/api/configs/display", formData);
   },
 
   // =====================================
-  // DANH SÁCH ĐÁNH GIÁ
-  // HIỆN TẠI: LOCAL STORAGE
+  // DANH SÁCH ĐÁNH GIÁ (LOCAL STORAGE)
   // =====================================
 
   getReviews(): Review[] {
-    return readStorage<Review[]>(
-      REVIEW_KEY,
-      mockReviews,
-    );
+    return readStorage<Review[]>(REVIEW_KEY, mockReviews);
   },
 
   searchReviews(filters: ReviewFilter = {}): Review[] {
@@ -318,17 +248,11 @@ export const reviewService = {
           return false;
         }
 
-        if (
-          filters.startDate &&
-          reviewDate < filters.startDate
-        ) {
+        if (filters.startDate && reviewDate < filters.startDate) {
           return false;
         }
 
-        if (
-          filters.endDate &&
-          reviewDate > filters.endDate
-        ) {
+        if (filters.endDate && reviewDate > filters.endDate) {
           return false;
         }
 
@@ -340,15 +264,8 @@ export const reviewService = {
   },
 
   getReviewById(id: number): Review | undefined {
-    return this.getReviews().find(
-      (item) => item.id === id,
-    );
+    return this.getReviews().find((item) => item.id === id);
   },
-
-  // =====================================
-  // THÊM ĐÁNH GIÁ
-  // HIỆN TẠI: LOCAL STORAGE
-  // =====================================
 
   addReview(data: Omit<Review, "id">): Review {
     const reviews = this.getReviews();
@@ -366,20 +283,13 @@ export const reviewService = {
     return newReview;
   },
 
-  // =====================================
-  // CẬP NHẬT ĐÁNH GIÁ
-  // HIỆN TẠI: LOCAL STORAGE
-  // =====================================
-
   updateReview(
     id: number,
     data: Partial<Review>,
   ): Review | undefined {
     const reviews = this.getReviews();
 
-    const index = reviews.findIndex(
-      (item) => item.id === id,
-    );
+    const index = reviews.findIndex((item) => item.id === id);
 
     if (index === -1) {
       return undefined;
@@ -398,11 +308,6 @@ export const reviewService = {
     return updatedReview;
   },
 
-  // =====================================
-  // XÓA ĐÁNH GIÁ
-  // HIỆN TẠI: LOCAL STORAGE
-  // =====================================
-
   deleteReview(id: number): void {
     const reviews = this.getReviews();
 
@@ -413,8 +318,7 @@ export const reviewService = {
   },
 
   // =====================================
-  // DANH SÁCH MẪU ĐÁNH GIÁ
-  // HIỆN TẠI: LOCAL STORAGE
+  // MẪU ĐÁNH GIÁ (LOCAL STORAGE)
   // =====================================
 
   getTemplates(): ReviewTemplate[] {
@@ -456,14 +360,7 @@ export const reviewService = {
     );
   },
 
-  // =====================================
-  // THÊM MẪU ĐÁNH GIÁ
-  // HIỆN TẠI: LOCAL STORAGE
-  // =====================================
-
-  addTemplate(
-    data: Omit<ReviewTemplate, "id">,
-  ): ReviewTemplate {
+  addTemplate(data: Omit<ReviewTemplate, "id">): ReviewTemplate {
     const templates = this.getTemplates();
 
     const nextId =
@@ -478,11 +375,6 @@ export const reviewService = {
 
     return newTemplate;
   },
-
-  // =====================================
-  // CẬP NHẬT MẪU ĐÁNH GIÁ
-  // HIỆN TẠI: LOCAL STORAGE
-  // =====================================
 
   updateTemplate(
     id: number,
@@ -512,21 +404,11 @@ export const reviewService = {
     return updatedTemplate;
   },
 
-  // =====================================
-  // XÓA MỘT MẪU ĐÁNH GIÁ
-  // HIỆN TẠI: LOCAL STORAGE
-  // =====================================
-
   deleteTemplate(id: number): void {
     this.deleteManyTemplates([id]);
   },
 
-  // =====================================
-  // XÓA NHIỀU MẪU ĐÁNH GIÁ ĐƯỢC CHỌN
-  // HIỆN TẠI: LOCAL STORAGE
   // Trả về số lượng mẫu thực tế đã xóa
-  // =====================================
-
   deleteManyTemplates(ids: Array<number | string>): number {
     if (!Array.isArray(ids) || ids.length === 0) {
       return 0;
@@ -554,18 +436,18 @@ export const reviewService = {
       return 0;
     }
 
-    // Ghi danh sách mới xuống Local Storage.
     writeStorage(TEMPLATE_KEY, updatedTemplates);
 
-    // Kiểm tra lại sau khi ghi.
     const savedTemplates = this.getTemplates();
 
-    const remainingSelected = savedTemplates.some(
-      (item) => selectedIds.has(Number(item.id)),
+    const remainingSelected = savedTemplates.some((item) =>
+      selectedIds.has(Number(item.id)),
     );
 
     if (remainingSelected) {
-      throw new Error("Một số mẫu đánh giá chưa được xóa khỏi Local Storage");
+      throw new Error(
+        "Một số mẫu đánh giá chưa được xóa khỏi Local Storage",
+      );
     }
 
     return deletedCount;
