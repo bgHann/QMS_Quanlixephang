@@ -45,7 +45,6 @@ const Login = () => {
       saveSession(token); // lưu accessToken và userId
       navigate(ROUTES.DASHBOARD, { replace: true });
     } catch {
-      // BE báo lỗi đăng nhập bằng mã 500 kèm chuỗi lỗi hệ thống, nên hiện chung một câu theo Figma
       setError("Tên đăng nhập hoặc mật khẩu không đúng");
     } finally {
       setLoading(false);
