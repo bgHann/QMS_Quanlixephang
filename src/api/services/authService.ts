@@ -10,37 +10,27 @@ import {
   VerifyOtpResponse,
 } from "../../types/auth";
 
-// ===== Các hàm của nhóm (đăng nhập, quên mật khẩu) =====
 async function login(data: LoginRequest): Promise<LoginResponse> {
-  const res = await axios.post("http://localhost:5201/api/Auth/login", data);
+  const res = await axios.post("/api/Auth/login", data);
   return res.data;
 }
 
 async function forgotPassword(
   data: ForgotPasswordRequest,
 ): Promise<ForgotPasswordResponse> {
-  const res = await axios.post(
-    "http://localhost:5201/api/Auth/forgot-password",
-    data,
-  );
+  const res = await axios.post("/api/Auth/forgot-password", data);
   return res.data;
 }
 
 async function verifyOtp(data: VerifyOtpRequest): Promise<VerifyOtpResponse> {
-  const res = await axios.post(
-    "http://localhost:5201/api/Auth/verify-otp",
-    data,
-  );
+  const res = await axios.post("/api/Auth/verify-otp", data);
   return res.data;
 }
 
 async function resetPassword(
   data: ResetPasswordRequest,
 ): Promise<ResetPasswordResponse> {
-  const res = await axios.post(
-    "http://localhost:5201/api/Auth/reset-password",
-    data,
-  );
+  const res = await axios.post("/api/Auth/reset-password", data);
   return res.data;
 }
 

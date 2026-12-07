@@ -57,7 +57,7 @@ export default function HeaderUser() {
             <div className={styles.userName}>
               {user?.Username ?? "Nguyễn Hoàng Bảo"}
             </div>
-            <div className={styles.userRole}>{user?.RoleId ?? "Admin"}</div>
+            <div className={styles.userRole}>{user?.RoleName ?? "Admin"}</div>
           </div>
           <DownOutlined className={styles.userArrow} />
         </Space>
