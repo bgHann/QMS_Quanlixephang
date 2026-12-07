@@ -15,6 +15,23 @@ export default function CounterWorkPage() {
     const [refreshKey, setRefreshKey] = useState(0);
     const [selectedSttId, setSelectedSttId] = useState<string | undefined>(); // vé chọn trong bảng
 
+    // Tự làm mới danh sách chờ mỗi 5 giây để thấy số mới từ Kiosk
+    useEffect(() => {
+        const t = setInterval(() => setRefreshKey((k) => k + 1), 5000);
+        return () => clearInterval(t);
+    }, []);
+    // Kiosk vừa cấp số thì tải lại ngay, không đợi chu kỳ 5 giây
+    useEffect(() => {
+        let ch: BroadcastChannel | undefined;
+        try {
+            ch = new BroadcastChannel('qms-tickets');
+            ch.onmessage = () => setRefreshKey((k) => k + 1);
+        } catch {
+            // không hỗ trợ BroadcastChannel thì dùng chu kỳ 5 giây là đủ
+        }
+        return () => ch?.close();
+    }, []);
+
     useEffect(() => {
         counterService.getSummary(counterId).then((c) => setCounter(c ?? null));
     }, [counterId]);

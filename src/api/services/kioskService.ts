@@ -9,21 +9,8 @@ import type {
 import { getErrorMessage } from '../../utils/error';
 
 const CODE_LIFETIME = 60;
+let currentKioskDeviceId = '';
 
-// TODO: BE đang bắt buộc counterId và userId khi cấp số (đáng lẽ BE tự chọn quầy).
-// Tạm dùng quầy đang thử, gỡ đi khi BE sửa.
-const TEMP_COUNTER_ID = 1;
-
-// Lấy userId từ token đăng nhập, không có thì dùng 4 (admin_01) để thử
-const getUserIdFromToken = (): number => {
-    try {
-        const token = localStorage.getItem('accessToken') ?? '';
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        return Number(payload?.UserId) || 4;
-    } catch {
-        return 4;
-    }
-};
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const randomCode = () => String(Math.floor(100000 + Math.random() * 900000));
@@ -120,7 +107,9 @@ export const kioskService = {
 
     // Danh sách dịch vụ gắn với thiết bị Kiosk
     async getServices(kioskDeviceId: string): Promise<KioskService[]> {
+        currentKioskDeviceId = kioskDeviceId;
         return request(async () => {
+            // ... giữ nguyên phần còn lại
             const res = await axios.get<ServiceKioskDto[]>(
                 `/api/Kiosk/${encodeURIComponent(kioskDeviceId)}`,
             );
@@ -134,9 +123,14 @@ export const kioskService = {
             const res = await axios.post<TicketReceiptDto>(
                 `/api/Kiosk/ticket/${serviceId}`,
                 null,
-                { params: { counterId: TEMP_COUNTER_ID, userId: getUserIdFromToken() } },
+                { params: { kioskDeviceId: currentKioskDeviceId } },
             );
             const t = res.data;
+            try {
+                new BroadcastChannel('qms-tickets').postMessage('created'); // báo cho trang quầy tải lại ngay
+            } catch {
+                // trình duyệt không hỗ trợ thì bỏ qua, quầy vẫn tự làm mới theo chu kỳ
+            }
             return {
                 ticketNumber: t.ticketNumber,
                 serviceName: t.serviceName,

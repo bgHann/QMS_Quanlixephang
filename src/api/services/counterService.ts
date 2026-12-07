@@ -138,7 +138,7 @@ const toCalledList = (data: unknown): QueueTicket[] => {
 async function pickStartSttId(counterId: string, preferredSttId?: string): Promise<string> {
     const res = await axios.get<PageResult<QueueTicketDto>>(
         `/api/Counters/${counterId}/queue/tickets/filter`,
-        { params: { status: 'Waiting', page: 1, pageSize: 100 } },
+        { params: { status: 'WAITING', page: 1, pageSize: 100 } },
     );
     if (res.data.items.length === 0) throw new Error('Không còn số chờ để gọi');
 
