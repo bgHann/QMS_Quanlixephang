@@ -28,7 +28,12 @@ interface Props {
   onChanged: () => void;
 }
 
-export default function CallPanel({ counterId, waiting, selectedSttId, onChanged }: Props) {
+export default function CallPanel({
+  counterId,
+  waiting,
+  selectedSttId,
+  onChanged,
+}: Props) {
   const navigate = useNavigate();
 
   const [now, setNow] = useState(dayjs());
@@ -81,7 +86,11 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
     }
     setBusy(true);
     try {
-      const picked = await counterService.callBatch(counterId, count, selectedSttId);
+      const picked = await counterService.callBatch(
+        counterId,
+        count,
+        selectedSttId,
+      );
       if (picked.length === 0) message.info("Hiện không còn số đang chờ");
       const next: CallingTicket[] = picked.map((t) => ({
         ...t,
@@ -334,11 +343,9 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
                   icon={<ReloadOutlined />}
                   onClick={() => {
                     message.success(`Đang gọi lại số ${h.number}`);
-                    void speak([{ id: h.id, number: h.number }]);
+                    void speak([{ id: h.number, number: h.number }]);
                   }}
-                >
-
-                </Button>
+                ></Button>
               )}
             </span>
           </div>
