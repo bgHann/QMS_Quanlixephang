@@ -1,8 +1,16 @@
+
 export type TicketStatus =
   | "WAITING"
   | "PROCESSING"
   | "COMPLETED"
   | "SKIPPED";
+
+export type ApiTicketStatus =
+  | "Waiting"
+  | "Processing"
+  | "Absent"
+  | "Completed"
+  | "Used";
 
 export interface Ticket {
   id: string;
@@ -18,7 +26,7 @@ export interface Ticket {
 export interface TicketFilter {
   keyword?: string;
   serviceName?: string;
-  status?: TicketStatus | "";
+  status?: TicketStatus | ApiTicketStatus | "";
   startDate?: string;
   endDate?: string;
 }

@@ -15,41 +15,97 @@ interface TicketListModalProps {
   pageSize?: number;
 }
 
+interface StatusInfo {
+  label: string;
+  color: string;
+}
+
+// ==================== NORMALIZE STATUS ====================
+
+const normalizeStatus = (status: string | null | undefined): string => {
+  return String(status ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/[^a-z0-9]/g, "");
+};
+
 // ==================== STATUS ====================
 
-const getStatusInfo = (status: string) => {
-  switch (status) {
-    case "Waiting":
-      return {
-        label: "Đang chờ",
-        color: "orange",
-      };
+const getStatusInfo = (
+  status: string | null | undefined,
+): StatusInfo => {
+  const normalizedStatus = normalizeStatus(status);
 
-    case "Processing":
-      return {
-        label: "Đang sử dụng",
-        color: "blue",
-      };
-
-    case "Completed":
-    case "Used":
-      return {
-        label: "Đã sử dụng",
-        color: "green",
-      };
-
-    case "Absent":
-      return {
-        label: "Vắng mặt",
-        color: "red",
-      };
-
-    default:
-      return {
-        label: status || "Không xác định",
-        color: "default",
-      };
+  // Đang chờ
+  if (
+    normalizedStatus === "waiting" ||
+    normalizedStatus === "dangcho" ||
+    normalizedStatus === "pending" ||
+    normalizedStatus.includes("waiting")
+  ) {
+    return {
+      label: "Đang chờ",
+      color: "orange",
+    };
   }
+
+  // Đang sử dụng
+  if (
+    normalizedStatus === "processing" ||
+    normalizedStatus === "dangsu dung" ||
+    normalizedStatus === "dangsudung" ||
+    normalizedStatus === "inuse" ||
+    normalizedStatus === "inprogress" ||
+    normalizedStatus.includes("processing")
+  ) {
+    return {
+      label: "Đang sử dụng",
+      color: "blue",
+    };
+  }
+
+  // Đã sử dụng
+  if (
+    normalizedStatus === "completed" ||
+    normalizedStatus === "used" ||
+    normalizedStatus === "dasudung" ||
+    normalizedStatus.includes("completed")
+  ) {
+    return {
+      label: "Đã sử dụng",
+      color: "green",
+    };
+  }
+
+  // Vắng mặt
+  if (
+    normalizedStatus === "absent" ||
+    normalizedStatus === "vangmat"
+  ) {
+    return {
+      label: "Vắng mặt",
+      color: "red",
+    };
+  }
+
+  // Bỏ qua
+  if (
+    normalizedStatus === "skipped" ||
+    normalizedStatus === "boqua"
+  ) {
+    return {
+      label: "Bỏ qua",
+      color: "red",
+    };
+  }
+
+  return {
+    label: status?.trim() || "Không xác định",
+    color: "default",
+  };
 };
 
 // ==================== FORMAT DATE ====================
@@ -93,7 +149,7 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
     setPage(1);
   }, [initialPageSize]);
 
-  // ==================== RESET PAGE ====================
+  // ==================== RESET PAGE WHEN FILTER CHANGES ====================
 
   useEffect(() => {
     setPage(1);
@@ -125,8 +181,6 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
 
         setTickets(result.items || []);
         setTotal(result.total || 0);
-
-        console.log("API danh sách cấp số toàn hệ thống:", result);
       } catch (error) {
         console.error("Lỗi lấy danh sách cấp số:", error);
 

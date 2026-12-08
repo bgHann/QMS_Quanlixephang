@@ -34,6 +34,11 @@ import StartCart from "../../components/dashboard/topCard/StartCart/StartCart";
 
 const { RangePicker } = DatePicker;
 
+interface ServiceOption {
+  label: string;
+  value: string;
+}
+
 const defaultStatistics: TicketDashboardStatus = {
   totalIssued: 0,
   totalWaiting: 0,
@@ -43,6 +48,9 @@ const defaultStatistics: TicketDashboardStatus = {
 
 const TicketListPage: React.FC = () => {
   const [filters, setFilters] = useState<TicketFilter>({});
+
+  const [serviceOptions, setServiceOptions] = useState<ServiceOption[]>([]);
+  const [loadingServices, setLoadingServices] = useState(false);
 
   const [issueOpen, setIssueOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -56,7 +64,7 @@ const TicketListPage: React.FC = () => {
   const [statistics, setStatistics] =
     useState<TicketDashboardStatus>(defaultStatistics);
 
-  // ==================== API DASHBOARD ====================
+  // ==================== LOAD DASHBOARD ====================
 
   useEffect(() => {
     let isMounted = true;
@@ -68,8 +76,6 @@ const TicketListPage: React.FC = () => {
         if (isMounted) {
           setStatistics(result);
         }
-
-        console.log("Dashboard ticket status:", result);
       } catch (error) {
         console.error("Lỗi API thống kê:", error);
 
@@ -86,6 +92,45 @@ const TicketListPage: React.FC = () => {
     };
   }, [refreshKey]);
 
+  // ==================== LOAD SERVICES ====================
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadServices = async () => {
+      try {
+        setLoadingServices(true);
+
+        const names = await ticketService.getServiceNamesApi();
+
+        if (isMounted) {
+          setServiceOptions(
+            names.map((name) => ({
+              label: name,
+              value: name,
+            })),
+          );
+        }
+      } catch (error) {
+        console.error("Lỗi lấy danh sách dịch vụ:", error);
+
+        if (isMounted) {
+          message.error("Không thể tải danh sách dịch vụ");
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingServices(false);
+        }
+      }
+    };
+
+    loadServices();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // ==================== REFRESH ====================
 
   const refresh = () => {
@@ -98,11 +143,19 @@ const TicketListPage: React.FC = () => {
   const handleSearch = (keyword: string) => {
     setFilters((prev) => ({
       ...prev,
-      keyword: keyword.trimStart(),
+      keyword,
     }));
   };
 
-  // Lọc theo trạng thái API
+  // Lọc theo tên dịch vụ
+  const handleServiceChange = (serviceName?: string) => {
+    setFilters((prev) => ({
+      ...prev,
+      serviceName: serviceName || undefined,
+    }));
+  };
+
+  // Lọc theo trạng thái
   const handleStatusChange = (status?: string) => {
     setFilters((prev) => ({
       ...prev,
@@ -201,6 +254,25 @@ const TicketListPage: React.FC = () => {
           />
         </div>
 
+        {/* Tên dịch vụ */}
+        <div className={styles.filterItem}>
+          <div className={styles.filterTitle}>
+            Tên dịch vụ
+          </div>
+
+          <Select
+            placeholder="Tên dịch vụ"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={filters.serviceName || undefined}
+            onChange={handleServiceChange}
+            loading={loadingServices}
+            options={serviceOptions}
+            notFoundContent="Không có dịch vụ"
+          />
+        </div>
+
         {/* Trạng thái */}
         <div className={styles.filterItem}>
           <div className={styles.filterTitle}>
@@ -230,8 +302,8 @@ const TicketListPage: React.FC = () => {
                 value: "Completed",
               },
               {
-                label: "Đã sử dụng",
-                value: "Used",
+                label: "Bỏ qua",
+                value: "Skipped",
               },
             ]}
           />

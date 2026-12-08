@@ -10,8 +10,8 @@ import type {
   PageResult,
 } from "../../types/ticket";
 
-const API_BASE_URL =
-  process.env.REACT_APP_API_URL || "http://localhost:5201";
+// Dùng chung Axios instance của toàn dự án
+import setupAxios from "../setupAxios";
 
 const COUNTER_ID = 1;
 
@@ -42,7 +42,7 @@ export type ApiTicketStatus =
   | "Used"
   | string;
 
-// Dữ liệu phiếu cấp số trả về từ API /api/Stickers/tickets
+// Dữ liệu phiếu cấp số trả về từ API
 export interface ApiTicket {
   id: string;
   ticketNumber: string;
@@ -74,50 +74,14 @@ export interface ApiNumberFormula {
 
 // GET request
 async function apiRequest<T>(endpoint: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-
-    throw new Error(
-      `API ${response.status}: ${errorText || response.statusText}`,
-    );
-  }
-
-  return response.json() as Promise<T>;
+  const response = await setupAxios.get<T>(endpoint);
+  return response.data;
 }
 
 // POST request không có body
 async function apiPost(endpoint: string): Promise<unknown> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-    },
-  });
-
-  const responseText = await response.text();
-
-  if (!response.ok) {
-    throw new Error(
-      `API ${response.status}: ${responseText || response.statusText}`,
-    );
-  }
-
-  if (!responseText) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(responseText) as unknown;
-  } catch {
-    return responseText;
-  }
+  const response = await setupAxios.post(endpoint);
+  return response.data ?? null;
 }
 
 // PUT request có JSON body
@@ -125,32 +89,78 @@ async function apiPutJson<T>(
   endpoint: string,
   body: unknown,
 ): Promise<T | null> {
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method: "PUT",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
+  const response = await setupAxios.put<T>(endpoint, body);
+  return response.data ?? null;
+}
 
-  const responseText = await response.text();
+// ==================== SERVICE HELPERS ====================
 
-  if (!response.ok) {
-    throw new Error(
-      `API ${response.status}: ${responseText || response.statusText}`,
-    );
+// Lấy tên dịch vụ từ nhiều dạng response API khác nhau
+function extractServiceNames(payload: unknown): string[] {
+  if (Array.isArray(payload)) {
+    const names = payload
+      .map((item) => {
+        if (typeof item === "string") {
+          return item.trim();
+        }
+
+        if (!item || typeof item !== "object") {
+          return "";
+        }
+
+        const service = item as Record<string, unknown>;
+
+        const name =
+          service.serviceName ??
+          service.ServiceName ??
+          service.name ??
+          service.Name ??
+          service.service_Name ??
+          service.tenDichVu ??
+          service.TenDichVu;
+
+        return typeof name === "string" ? name.trim() : "";
+      })
+      .filter((name): name is string => name.length > 0);
+
+    return Array.from(new Set(names));
   }
 
-  if (!responseText) {
-    return null;
+  if (payload && typeof payload === "object") {
+    const data = payload as Record<string, unknown>;
+
+    // Một số API trả về { data: [...] }
+    // hoặc { items: [...] }, { result: [...] }
+    const possibleArrays = [
+      data.items,
+      data.Items,
+      data.data,
+      data.Data,
+      data.result,
+      data.Result,
+      data.services,
+      data.Services,
+    ];
+
+    for (const value of possibleArrays) {
+      if (Array.isArray(value)) {
+        return extractServiceNames(value);
+      }
+    }
+
+    // Trường hợp data được bọc nhiều lớp
+    for (const key of ["data", "Data", "result", "Result"]) {
+      if (data[key] && typeof data[key] === "object") {
+        const result = extractServiceNames(data[key]);
+
+        if (result.length > 0) {
+          return result;
+        }
+      }
+    }
   }
 
-  try {
-    return JSON.parse(responseText) as T;
-  } catch {
-    return null;
-  }
+  return [];
 }
 
 // ==================== FILTER HELPERS ====================
@@ -234,7 +244,11 @@ function matchesDate(
   if (!datePart) return true;
 
   const [day, month, year] = datePart.split("/");
-  const ticketDate = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+
+  const ticketDate = `${year}-${month.padStart(
+    2,
+    "0",
+  )}-${day.padStart(2, "0")}`;
 
   if (startDate && ticketDate < startDate) return false;
   if (endDate && ticketDate > endDate) return false;
@@ -245,12 +259,27 @@ function matchesDate(
 // ==================== TICKET SERVICE ====================
 
 export const ticketService = {
-  // API 1: Dashboard thống kê
+  // ==================== DASHBOARD API ====================
+
+  // API 1: Thống kê cấp số
   async getDashboardStatus(): Promise<TicketDashboardStatus> {
     return apiRequest<TicketDashboardStatus>(
       "/api/Dashboard/tickets/status",
     );
   },
+
+  // ==================== SERVICE API ====================
+
+  // Lấy danh sách tên dịch vụ để hiển thị bộ lọc
+  async getServiceNamesApi(): Promise<string[]> {
+    const response = await apiRequest<unknown>(
+      "/api/Services/getAllServices",
+    );
+
+    return extractServiceNames(response);
+  },
+
+  // ==================== TICKET LIST API ====================
 
   // API 2: Danh sách phiếu cấp số toàn hệ thống
   async getFilteredTickets(
@@ -263,18 +292,22 @@ export const ticketService = {
     params.append("page", String(page));
     params.append("pageSize", String(pageSize));
 
+    // Tìm kiếm theo từ khóa
     if (filters.keyword?.trim()) {
       params.append("keyword", filters.keyword.trim());
     }
 
+    // Lọc theo tên dịch vụ
     if (filters.serviceName?.trim()) {
       params.append("serviceName", filters.serviceName.trim());
     }
 
+    // Lọc theo trạng thái
     if (filters.status) {
       params.append("status", String(filters.status));
     }
 
+    // Lọc từ ngày
     if (filters.startDate) {
       params.append(
         "startDate",
@@ -282,6 +315,7 @@ export const ticketService = {
       );
     }
 
+    // Lọc đến ngày
     if (filters.endDate) {
       params.append(
         "endDate",
@@ -294,6 +328,8 @@ export const ticketService = {
     );
   },
 
+  // ==================== ISSUE TICKET API ====================
+
   // API 3: Cấp số mới
   async issueTicketApi(
     serviceId: number,
@@ -304,12 +340,14 @@ export const ticketService = {
     }
 
     let userId = 4;
+
     try {
       const token = localStorage.getItem("accessToken") ?? "";
       const payload = JSON.parse(atob(token.split(".")[1]));
+
       userId = Number(payload?.UserId) || 4;
     } catch {
-      // dùng giá trị mặc định
+      // Sử dụng userId mặc định nếu không đọc được token
     }
 
     return apiPost(
@@ -369,29 +407,35 @@ export const ticketService = {
   search(filters: TicketFilter): Ticket[] {
     let result = getTickets();
 
+    // Tìm kiếm theo số thứ tự, tên dịch vụ hoặc nhân viên
     if (filters.keyword?.trim()) {
       const keyword = filters.keyword.toLowerCase().trim();
 
       result = result.filter(
         (ticket) =>
-          String(ticket.ticketNumber).toLowerCase().includes(keyword) ||
+          String(ticket.ticketNumber)
+            .toLowerCase()
+            .includes(keyword) ||
           ticket.serviceName.toLowerCase().includes(keyword) ||
           ticket.staffName.toLowerCase().includes(keyword),
       );
     }
 
+    // Lọc theo tên dịch vụ
     if (filters.serviceName) {
       result = result.filter(
         (ticket) => ticket.serviceName === filters.serviceName,
       );
     }
 
+    // Lọc theo trạng thái
     if (filters.status) {
       result = result.filter(
         (ticket) => ticket.status === filters.status,
       );
     }
 
+    // Lọc theo thời gian
     result = result.filter((ticket) =>
       matchesDate(ticket, filters.startDate, filters.endDate),
     );
@@ -415,6 +459,7 @@ export const ticketService = {
     };
   },
 
+  // Cấp số bằng dữ liệu Local Storage
   issueTicket(serviceName: string): Ticket {
     const tickets = getTickets();
     const rules = getRules();
@@ -424,7 +469,9 @@ export const ticketService = {
     );
 
     if (!rule) {
-      throw new Error("Không tìm thấy quy tắc cấp số của dịch vụ.");
+      throw new Error(
+        "Không tìm thấy quy tắc cấp số của dịch vụ.",
+      );
     }
 
     if (rule.currentNumber > rule.endNumber) {
@@ -458,7 +505,10 @@ export const ticketService = {
 
     const updatedRules = rules.map((r) =>
       r.id === rule.id
-        ? { ...r, currentNumber: r.currentNumber + 1 }
+        ? {
+            ...r,
+            currentNumber: r.currentNumber + 1,
+          }
         : r,
     );
 
@@ -471,7 +521,9 @@ export const ticketService = {
     const tickets = getTickets();
 
     const updated = tickets.map((ticket) =>
-      ticket.id === id ? { ...ticket, status } : ticket,
+      ticket.id === id
+        ? { ...ticket, status }
+        : ticket,
     );
 
     saveStorage(TICKET_KEY, updated);

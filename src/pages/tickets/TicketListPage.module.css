@@ -22,7 +22,7 @@
 .pageTitle {
   margin: 0;
   color: #ff7900;
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 600;
   line-height: 28px;
 }
@@ -47,7 +47,7 @@
   padding: 8px 13px;
   background: transparent;
   color: #777777;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -111,13 +111,13 @@
 }
 
 .statLabel {
-  font-size: 11px;
+  font-size: 12px;
   color: rgba(255, 255, 255, 0.95);
 }
 
 .statValue {
   margin-top: 1px;
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 700;
   line-height: 26px;
   color: #ffffff;
@@ -129,7 +129,7 @@
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.5);
   color: #ffffff;
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .statFooter span {
@@ -141,7 +141,7 @@
 
 .filterTitle {
   margin-bottom: 7px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: #222222;
 }
@@ -151,11 +151,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  width: 100%;
   margin-bottom: 16px;
 }
 
 .filterItem {
   width: 150px;
+  flex-shrink: 0;
 }
 
 .filterItem :global(.ant-select) {
@@ -174,27 +176,28 @@
 .filters :global(.ant-select-selector),
 .filters :global(.ant-picker) {
   border-radius: 4px !important;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* Table */
 
 .tableContainer {
   width: 100%;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid #eeeeee;
   border-radius: 5px;
 }
 
 .tableContainer :global(.ant-table) {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .tableContainer :global(.ant-table-thead > tr > th) {
   padding: 9px 7px;
   background: #ffffff;
   color: #ff7900;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   border-bottom: 1px solid #eeeeee;
   white-space: nowrap;
@@ -207,7 +210,7 @@
 .tableContainer :global(.ant-table-tbody > tr > td) {
   padding: 8px 7px;
   color: #777777;
-  font-size: 11px;
+  font-size: 12px;
   border-bottom: 1px solid #eeeeee;
   white-space: nowrap;
 }
@@ -222,7 +225,7 @@
 
 .detailButton {
   color: #ff7900;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .detailButton:hover {
@@ -237,7 +240,9 @@
   justify-content: space-between;
   align-items: center;
   margin-top: 12px;
-  font-size: 11px;
+  padding-top: 12px;
+  flex-shrink: 0;
+  font-size: 12px;
   color: #555555;
 }
 
@@ -250,6 +255,7 @@
 .pageSize :global(.ant-select-selector) {
   border-color: #ff7900 !important;
   border-radius: 4px !important;
+  font-size: 12px;
 }
 
 .pagination {
@@ -262,7 +268,7 @@
   border: none;
   box-shadow: none;
   padding: 0 5px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .pagination :global(.ant-btn:hover) {
@@ -271,6 +277,7 @@
 
 .pagination span {
   color: #777777;
+  font-size: 12px;
 }
 
 /* Floating actions */
