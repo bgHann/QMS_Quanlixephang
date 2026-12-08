@@ -19,6 +19,15 @@ import { playAudioSequence } from "../../utils/playAudioSequence";
 import styles from "./CallPanel.module.css";
 
 const MAX_BATCH = 6; // SRS OPR-03: tối đa 6 số một lần
+const notifyDisplay = (counterId: string, ticketNumber: string) => {
+  try {
+    const channel = new BroadcastChannel("qms-display");
+    channel.postMessage({ type: "recall", counterId, ticketNumber });
+    channel.close();
+  } catch {
+    // trình duyệt không hỗ trợ thì bỏ qua
+  }
+};
 
 interface Props {
   counterId: string;
@@ -40,6 +49,10 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
   const [busy, setBusy] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [mode, setMode] = useState<"single" | "multi">("multi");
+  const [recalled, setRecalled] = useState<{
+    number: string;
+    serviceName: string;
+  } | null>(null);
 
   const processing = calling.filter((c) => c.callState === "PROCESSING");
   const hasProcessing = processing.length > 0;
@@ -48,6 +61,11 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
   const noneChecked = checkedTickets.length === 0;
   const allChecked =
     hasProcessing && checkedTickets.length === processing.length;
+  useEffect(() => {
+    if (!recalled) return;
+    const t = setTimeout(() => setRecalled(null), 10000);
+    return () => clearTimeout(t);
+  }, [recalled]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(dayjs()), 30000);
@@ -89,6 +107,7 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
       }));
       setCalling(next); // bỏ các số đã xử lý ở lượt trước
       setMode(count === 1 ? "single" : "multi");
+      setRecalled(null);
       setChecked(next.map((t) => t.id));
       void speak(next);
       onChanged();
@@ -217,7 +236,12 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
         </div>
 
         <div className={styles.callBody}>
-          {calling.length === 0 ? (
+          {calling.length === 0 && recalled ? (
+            <div className={styles.single}>
+              <div className={styles.currentNumber}>{recalled.number}</div>
+              <div className={styles.currentService}>DV: {recalled.serviceName}</div>
+            </div>
+          ) : calling.length === 0 ? (
             <div className={styles.hint}>
               <div>Vui lòng bấm nút</div>
               <div>
@@ -334,7 +358,9 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
                   icon={<ReloadOutlined />}
                   onClick={() => {
                     message.success(`Đang gọi lại số ${h.number}`);
-                    void speak([{ id: h.id, number: h.number }]);
+                    setRecalled({ number: h.number, serviceName: h.serviceName });
+                    notifyDisplay(counterId, h.number);
+                    void speak([{ id: h.number, number: h.number }]);
                   }}
                 >
 

@@ -90,6 +90,7 @@ export interface ServiceCreateValues {
   serviceCode: string;
   serviceName: string;
   description: string;
+  counterIds?: string[];
 
   status: ServiceStatus;
   assignmentMethod: ServiceAssignmentMethod;
@@ -343,7 +344,7 @@ export const serviceService = {
         description,
         status: toApiServiceStatus(values.status),
         assignmentMethod: values.assignmentMethod,
-        counterIds: [],
+        counterIds: (values.counterIds ?? []).map(String),
         schedule: values.schedule ?? {},
         imageUrl: values.imageUrl ?? null,
       });
@@ -535,6 +536,21 @@ export const serviceService = {
         extractApiErrorMessage(error, "Không thể tải lịch sử sử dụng dịch vụ"),
       );
     }
+  },
+  getCounterOptions: async (): Promise<{ value: string; label: string }[]> => {
+    const res = await axios.get<{ items?: ApiCounterItem[] }>("/api/Counters", {
+      params: { page: 1, pageSize: 100 },
+    });
+
+    return (res.data.items ?? [])
+      .filter((counter) => counter.id !== undefined)
+      .map((counter) => {
+        const name = (counter.name ?? "").trim();
+        return {
+          value: String(counter.id),
+          label: /^\d+$/.test(name) ? `Quầy ${name}` : name || `Quầy ${counter.id}`,
+        };
+      });
   },
 
   getAllCounterMap: async (): Promise<Record<string, string>> => {

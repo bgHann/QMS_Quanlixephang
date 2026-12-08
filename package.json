@@ -1,7 +1,7 @@
 {
   "name": "cms-qlxh",
   "version": "0.1.0",
-  "proxy": "http://localhost:5201",
+  "proxy": "https://localhost:7058",
   "private": true,
   "dependencies": {
     "@ant-design/icons": "^5.6.1",

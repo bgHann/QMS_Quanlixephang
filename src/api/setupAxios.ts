@@ -1,53 +1,35 @@
 import axios from "axios";
-axios.defaults.baseURL = process.env.REACT_APP_API_BASE_URL ?? "";
 
-// Tự gắn token đăng nhập vào mọi request
+// ====== ĐỊA CHỈ BACKEND: đổi ở đây, toàn bộ FE đổi theo ======
+// Để "" nếu muốn đi qua "proxy" trong package.json
+axios.defaults.baseURL = "";
+
+const TOKEN_KEY = "accessToken";
+
+// Gắn token vào mọi request
 axios.interceptors.request.use((config) => {
-    const token = localStorage.getItem("accessToken");
+    const token = localStorage.getItem(TOKEN_KEY);
     if (token) {
+        config.headers = config.headers ?? {};
         config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
 });
 
-// Hết hạn hoặc chưa đăng nhập thì về trang đăng nhập
+// Hết hạn / chưa đăng nhập (401) thì xóa token và về trang đăng nhập
 axios.interceptors.response.use(
-    (res) => res,
+    (response) => response,
     (error) => {
+        const status = error?.response?.status;
         const url: string = error?.config?.url ?? "";
-        const isLoginCall = url.includes("/Auth/");
-        if (error?.response?.status === 401 && !isLoginCall) {
-            localStorage.removeItem("accessToken");
-            window.location.href = "/login";
+        const isAuthCall = url.includes("/Auth/");
+
+        if (status === 401 && !isAuthCall) {
+            localStorage.removeItem(TOKEN_KEY);
+            if (window.location.pathname !== "/login") {
+                window.location.href = "/login";
+            }
         }
         return Promise.reject(error);
-    },
-);
-
-// Gắn token cho cả fetch (dashboard đang dùng fetch)
-const originalFetch = window.fetch.bind(window);
-
-window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-    const url =
-        typeof input === "string"
-            ? input
-            : input instanceof URL
-                ? input.href
-                : input.url;
-
-    // Chỉ gắn token cho API của mình (đường dẫn tương đối hoặc localhost:5201)
-    const isOwnApi = url.startsWith("/") || url.includes("localhost:5201");
-    const token = localStorage.getItem("accessToken");
-
-    if (isOwnApi && token) {
-        const headers = new Headers(
-            init?.headers ?? (input instanceof Request ? input.headers : undefined),
-        );
-        if (!headers.has("Authorization")) {
-            headers.set("Authorization", `Bearer ${token}`);
-        }
-        return originalFetch(input, { ...init, headers });
     }
-
-    return originalFetch(input, init);
-};
+);

@@ -36,6 +36,7 @@ interface AddServiceFormValues {
   serviceCode: string;
   serviceName: string;
   description: string;
+  counterIds?: string[];
 
   assignmentMethod: AssignmentMethod;
   status: "ACTIVE" | "INACTIVE";
@@ -76,6 +77,16 @@ export default function AddServicePage() {
   const [form] = Form.useForm<AddServiceFormValues>();
   const [imageFiles, setImageFiles] = useState<UploadFile[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [counterOptions, setCounterOptions] = useState<
+    { value: string; label: string }[]
+  >([]);
+
+  useEffect(() => {
+    void serviceService
+      .getCounterOptions()
+      .then(setCounterOptions)
+      .catch(() => message.error("Không thể tải danh sách quầy"));
+  }, []);
 
   const handleFinish = async (values: AddServiceFormValues) => {
     setSubmitting(true);
@@ -115,6 +126,7 @@ export default function AddServicePage() {
         serviceCode: values.serviceCode,
         serviceName: values.serviceName,
         description: values.description,
+        counterIds: values.counterIds ?? [],
         assignmentMethod: values.assignmentMethod,
         status: values.status,
         schedule,
@@ -354,6 +366,16 @@ export default function AddServicePage() {
                 </div>
               )}
             </div>
+            {/* ===== QUẦY PHỤC VỤ ===== */}
+            <Form.Item label="Quầy phục vụ" name="counterIds">
+              <Select
+                mode="multiple"
+                allowClear
+                placeholder="Chọn quầy phục vụ"
+                options={counterOptions}
+                disabled={isEditMode}
+              />
+            </Form.Item>
 
             {/* ===== HÌNH THỨC PHÂN QUẦY ===== */}
             <Form.Item
