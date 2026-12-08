@@ -319,11 +319,15 @@ const ReviewList = () => {
         />
       </div>
 
+      {/* Nút mở thông tin đánh giá */}
       <div className={styles.sideAction}>
-        <Tooltip title="Thông tin đánh giá">
-          <button onClick={() => setOpenReviewForm(true)}>
-            <MessageOutlined />
-          </button>
+        <Tooltip title="Thông tin đánh giá" placement="left">
+          <Button
+            htmlType="button"
+            className={styles.infoButton}
+            icon={<MessageOutlined />}
+            onClick={() => setOpenReviewForm(true)}
+          />
         </Tooltip>
       </div>
 

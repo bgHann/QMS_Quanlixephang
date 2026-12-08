@@ -53,10 +53,10 @@
 }
 
 .activeTab {
+  position: relative;
   background: #ffffff;
   color: #ff7900;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-  position: relative;
 }
 
 .activeTab::after {
@@ -179,6 +179,22 @@
   font-size: 12px;
 }
 
+/* =====================================
+   BẢNG + THANH CÔNG CỤ
+===================================== */
+
+.tableWithActions {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+}
+
+.tableContent {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Table */
 
 .tableContainer {
@@ -280,29 +296,46 @@
   font-size: 12px;
 }
 
-/* Floating actions */
+/* =====================================
+   THANH CÔNG CỤ BÊN PHẢI
+===================================== */
 
 .actionButtons {
-  position: absolute;
-  top: 315px;
-  right: 0;
+  position: static;
+  flex: 0 0 64px;
+  width: 64px;
   display: flex;
   flex-direction: column;
   gap: 0;
   z-index: 10;
+  overflow: hidden;
+  border: 1px solid #d9e0ea;
+  border-radius: 9px;
+  background: #ffffff;
 }
 
 .actionButtons :global(.ant-btn) {
-  width: 34px;
-  height: 36px;
-  border-radius: 4px 0 0 4px;
-  border-color: #ffe0c2;
-  background: #fff8f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 63px;
+  height: 64px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: #ffffff;
   color: #ff7900;
+  font-size: 18px;
+}
+
+.actionButtons > :not(:last-child) {
+  border-bottom: 1px solid #e2e5e9;
 }
 
 .actionButtons :global(.ant-btn:hover) {
-  border-color: #ff7900 !important;
+  border-color: transparent !important;
+  background: #fff7f0 !important;
   color: #ff7900 !important;
 }
 
@@ -337,6 +370,10 @@
     width: 100%;
   }
 
+  .tableWithActions {
+    flex-direction: column;
+  }
+
   .tableFooter {
     flex-direction: column;
     align-items: flex-start;
@@ -344,9 +381,18 @@
   }
 
   .actionButtons {
-    position: fixed;
-    top: auto;
-    bottom: 20px;
-    right: 10px;
+    flex-direction: row;
+    flex-basis: auto;
+    width: auto;
+  }
+
+  .actionButtons :global(.ant-btn) {
+    width: 60px;
+    height: 55px;
+  }
+
+  .actionButtons > :not(:last-child) {
+    border-bottom: none;
+    border-right: 1px solid #e2e5e9;
   }
 }

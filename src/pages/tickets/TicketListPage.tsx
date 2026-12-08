@@ -55,10 +55,9 @@ const TicketListPage: React.FC = () => {
   const [issueOpen, setIssueOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
 
-  const [selectedTicket, setSelectedTicket] =
-    useState<Ticket | null>(null);
-
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+
   const [refreshKey, setRefreshKey] = useState(0);
 
   const [statistics, setStatistics] =
@@ -139,7 +138,6 @@ const TicketListPage: React.FC = () => {
 
   // ==================== FILTERS ====================
 
-  // Tìm kiếm theo số thứ tự, tên dịch vụ hoặc nhân viên
   const handleSearch = (keyword: string) => {
     setFilters((prev) => ({
       ...prev,
@@ -147,7 +145,6 @@ const TicketListPage: React.FC = () => {
     }));
   };
 
-  // Lọc theo tên dịch vụ
   const handleServiceChange = (serviceName?: string) => {
     setFilters((prev) => ({
       ...prev,
@@ -155,7 +152,6 @@ const TicketListPage: React.FC = () => {
     }));
   };
 
-  // Lọc theo trạng thái
   const handleStatusChange = (status?: string) => {
     setFilters((prev) => ({
       ...prev,
@@ -165,7 +161,6 @@ const TicketListPage: React.FC = () => {
     }));
   };
 
-  // Lọc theo khoảng thời gian
   const handleDateChange = (
     dates: [Dayjs | null, Dayjs | null] | null,
   ) => {
@@ -237,7 +232,6 @@ const TicketListPage: React.FC = () => {
 
       {/* Filters */}
       <div className={styles.filters}>
-        {/* Tìm kiếm */}
         <div className={styles.filterItem}>
           <div className={styles.filterTitle}>
             Tìm kiếm
@@ -254,7 +248,6 @@ const TicketListPage: React.FC = () => {
           />
         </div>
 
-        {/* Tên dịch vụ */}
         <div className={styles.filterItem}>
           <div className={styles.filterTitle}>
             Tên dịch vụ
@@ -273,7 +266,6 @@ const TicketListPage: React.FC = () => {
           />
         </div>
 
-        {/* Trạng thái */}
         <div className={styles.filterItem}>
           <div className={styles.filterTitle}>
             Trạng thái
@@ -285,31 +277,15 @@ const TicketListPage: React.FC = () => {
             value={filters.status || undefined}
             onChange={handleStatusChange}
             options={[
-              {
-                label: "Đang chờ",
-                value: "Waiting",
-              },
-              {
-                label: "Đang sử dụng",
-                value: "Processing",
-              },
-              {
-                label: "Vắng mặt",
-                value: "Absent",
-              },
-              {
-                label: "Đã sử dụng",
-                value: "Completed",
-              },
-              {
-                label: "Bỏ qua",
-                value: "Skipped",
-              },
+              { label: "Đang chờ", value: "Waiting" },
+              { label: "Đang sử dụng", value: "Processing" },
+              { label: "Vắng mặt", value: "Absent" },
+              { label: "Đã sử dụng", value: "Completed" },
+              { label: "Bỏ qua", value: "Skipped" },
             ]}
           />
         </div>
 
-        {/* Thời gian */}
         <div className={styles.filterDate}>
           <div className={styles.filterTitle}>
             Chọn thời gian
@@ -329,27 +305,32 @@ const TicketListPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Table danh sách cấp số */}
-      <TicketListModal
-        filters={filters}
-        refreshKey={refreshKey}
-      />
-
-      {/* Floating actions */}
-      <div className={styles.actionButtons}>
-        <Tooltip title="Thiết lập dải số">
-          <Button
-            icon={<FileTextOutlined />}
-            onClick={() => setResetOpen(true)}
+      {/* Bảng danh sách cấp số và thanh công cụ */}
+      <div className={styles.tableWithActions}>
+        <div className={styles.tableContent}>
+          <TicketListModal
+            filters={filters}
+            refreshKey={refreshKey}
           />
-        </Tooltip>
+        </div>
 
-        <Tooltip title="Cấp số mới">
-          <Button
-            icon={<PlusOutlined />}
-            onClick={() => setIssueOpen(true)}
-          />
-        </Tooltip>
+        <div className={styles.actionButtons}>
+          <Tooltip title="Thiết lập dải số" placement="left">
+            <Button
+              htmlType="button"
+              icon={<FileTextOutlined />}
+              onClick={() => setResetOpen(true)}
+            />
+          </Tooltip>
+
+          <Tooltip title="Cấp số mới" placement="left">
+            <Button
+              htmlType="button"
+              icon={<PlusOutlined />}
+              onClick={() => setIssueOpen(true)}
+            />
+          </Tooltip>
+        </div>
       </div>
 
       {/* Modals */}

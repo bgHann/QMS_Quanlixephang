@@ -212,26 +212,35 @@
   font-size: 13px;
 }
 
+/* Nút thông tin đánh giá */
+
 .sideAction {
   position: absolute;
   top: 8px;
   right: -24px;
+  z-index: 10;
 }
 
-.sideAction button {
+.sideAction :global(.ant-btn) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 36px;
   height: 36px;
-  border: none;
+  padding: 0;
+  border: 1px solid #ffe0c7;
+  border-radius: 5px;
   background: #fff7f1;
   color: #ff7900;
   font-size: 16px;
-  cursor: pointer;
+  box-shadow: none;
   transition: all 0.2s;
 }
 
-.sideAction button:hover {
-  background: #ff7900;
-  color: #fff;
+.sideAction :global(.ant-btn:hover) {
+  border-color: #ff7900 !important;
+  background: #ff7900 !important;
+  color: #fff !important;
 }
 
 .detailContent {
@@ -538,5 +547,10 @@
 
   .reviewActions {
     margin-top: 20px;
+  }
+
+  .sideAction {
+    top: 4px;
+    right: 0;
   }
 }
