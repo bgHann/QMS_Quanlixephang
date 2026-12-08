@@ -15,17 +15,22 @@
   width: 100%;
   flex: 0 1 auto;
   min-height: 0;
-  max-height: 100%;
+  max-height: calc(100vh - 360px);
   overflow: auto;
   border: 1px solid #eeeeee;
   border-radius: 5px;
 }
+
+/* Table */
 
 .tableContainer :global(.ant-table) {
   font-size: 12px;
 }
 
 .tableContainer :global(.ant-table-thead > tr > th) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   padding: 9px 7px;
   background: #ffffff;
   color: #ff7900;
@@ -123,13 +128,14 @@
 /* Responsive */
 
 @media (max-width: 768px) {
+  .tableContainer {
+    max-height: calc(100vh - 300px);
+    overflow: auto;
+  }
+
   .tableFooter {
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
-  }
-
-  .tableContainer {
-    overflow-x: auto;
   }
 }

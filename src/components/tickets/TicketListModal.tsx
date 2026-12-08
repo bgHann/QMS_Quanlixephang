@@ -20,8 +20,6 @@ interface StatusInfo {
   color: string;
 }
 
-// ==================== NORMALIZE STATUS ====================
-
 const normalizeStatus = (status: string | null | undefined): string => {
   return String(status ?? "")
     .trim()
@@ -32,14 +30,11 @@ const normalizeStatus = (status: string | null | undefined): string => {
     .replace(/[^a-z0-9]/g, "");
 };
 
-// ==================== STATUS ====================
-
 const getStatusInfo = (
   status: string | null | undefined,
 ): StatusInfo => {
   const normalizedStatus = normalizeStatus(status);
 
-  // Đang chờ
   if (
     normalizedStatus === "waiting" ||
     normalizedStatus === "dangcho" ||
@@ -52,10 +47,8 @@ const getStatusInfo = (
     };
   }
 
-  // Đang sử dụng
   if (
     normalizedStatus === "processing" ||
-    normalizedStatus === "dangsu dung" ||
     normalizedStatus === "dangsudung" ||
     normalizedStatus === "inuse" ||
     normalizedStatus === "inprogress" ||
@@ -67,7 +60,6 @@ const getStatusInfo = (
     };
   }
 
-  // Đã sử dụng
   if (
     normalizedStatus === "completed" ||
     normalizedStatus === "used" ||
@@ -80,7 +72,6 @@ const getStatusInfo = (
     };
   }
 
-  // Vắng mặt
   if (
     normalizedStatus === "absent" ||
     normalizedStatus === "vangmat"
@@ -91,7 +82,6 @@ const getStatusInfo = (
     };
   }
 
-  // Bỏ qua
   if (
     normalizedStatus === "skipped" ||
     normalizedStatus === "boqua"
@@ -107,8 +97,6 @@ const getStatusInfo = (
     color: "default",
   };
 };
-
-// ==================== FORMAT DATE ====================
 
 const formatDateTime = (dateString: string): string => {
   if (!dateString) return "-";
@@ -129,8 +117,6 @@ const formatDateTime = (dateString: string): string => {
   });
 };
 
-// ==================== COMPONENT ====================
-
 const TicketListModal: React.FC<TicketListModalProps> = ({
   filters,
   refreshKey,
@@ -142,14 +128,10 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  // ==================== PAGE SIZE ====================
-
   useEffect(() => {
     setPageSize(initialPageSize);
     setPage(1);
   }, [initialPageSize]);
-
-  // ==================== RESET PAGE WHEN FILTER CHANGES ====================
 
   useEffect(() => {
     setPage(1);
@@ -161,8 +143,6 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
     filters.endDate,
     refreshKey,
   ]);
-
-  // ==================== LOAD API ====================
 
   useEffect(() => {
     let isMounted = true;
@@ -212,8 +192,6 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
     refreshKey,
   ]);
 
-  // ==================== TABLE COLUMNS ====================
-
   const columns: ColumnsType<ApiTicket> = [
     {
       title: "Số thứ tự",
@@ -251,14 +229,10 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
     },
   ];
 
-  // ==================== PAGINATION ====================
-
   const totalPages = Math.max(
     1,
     Math.ceil(total / pageSize),
   );
-
-  // ==================== RENDER ====================
 
   return (
     <div className={styles.tableWrapper}>
