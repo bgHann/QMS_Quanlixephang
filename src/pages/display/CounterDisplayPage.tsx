@@ -54,6 +54,39 @@ function CounterDisplayPage() {
   const [serviceLabel, setServiceLabel] = useState<string>("");
   const [config, setConfig] = useState<DisplayConfigInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [recalledTicketNumber, setRecalledTicketNumber] = useState<
+    string | null
+  >(null);
+
+  useEffect(() => {
+    if (!recalledTicketNumber) return;
+    const timeout = window.setTimeout(() => setRecalledTicketNumber(null), 10000);
+    return () => window.clearTimeout(timeout);
+  }, [recalledTicketNumber]);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+
+    const channel = new BroadcastChannel("qms-display");
+    const handleMessage = (event: MessageEvent<unknown>) => {
+      if (!event.data || typeof event.data !== "object") return;
+      const data = event.data as Record<string, unknown>;
+      if (
+        data.type !== "recall" ||
+        String(data.counterId) !== counterId ||
+        typeof data.ticketNumber !== "string"
+      ) {
+        return;
+      }
+      setRecalledTicketNumber(data.ticketNumber);
+    };
+
+    channel.addEventListener("message", handleMessage);
+    return () => {
+      channel.removeEventListener("message", handleMessage);
+      channel.close();
+    };
+  }, [counterId]);
 
   useEffect(() => {
     let active = true;
@@ -116,12 +149,14 @@ function CounterDisplayPage() {
       : formatDisplayCounterName(screen.counterName)
     : serviceLabel || `Quầy ${counterId}`;
 
-  const currentTicketNumber = screen?.calledTicket
-    ? formatTicketCode(
-        screen.calledTicket.sttId,
-        screen.calledTicket.ticketNumber,
-      )
-    : "—";
+  const currentTicketNumber =
+    recalledTicketNumber ??
+    (screen?.calledTicket
+      ? formatTicketCode(
+          screen.calledTicket.sttId,
+          screen.calledTicket.ticketNumber,
+        )
+      : "—");
 
   const waitingNumbers =
     screen?.showWaitlist && Array.isArray(screen.waitingTickets)

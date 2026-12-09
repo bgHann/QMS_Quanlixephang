@@ -51,6 +51,30 @@ const fetchUsers = async (params: Record<string, unknown>): Promise<PageResult<A
   return { ...res.data, items: res.data.items.map(toAccount) };
 };
 
+// Lấy UnitId từ token đăng nhập (API register cần unitId)
+const getUnitIdFromToken = (): number => {
+  try {
+    const token = localStorage.getItem('accessToken') ?? '';
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    return Number(payload?.UnitId) || 1;
+  } catch {
+    return 1;
+  }
+};
+
+// Form có thể gửi một hoặc nhiều quầy; BE chỉ lưu một quầy cho mỗi tài khoản
+// (cột Users.CounterId) nên lấy quầy đầu tiên.
+type CreateBodyWithCounter = AccountCreateBody & {
+  counterIds?: Array<string | number>;
+  counterId?: string | number;
+};
+
+const pickCounterId = (body: CreateBodyWithCounter): number | undefined => {
+  const raw = body.counterIds?.[0] ?? body.counterId;
+  const id = Number(raw);
+  return Number.isFinite(id) && id > 0 ? id : undefined;
+};
+
 export const accountService = {
   // Danh sách tất cả tài khoản (màn Quản lý tài khoản)
   async getList(query: AccountQuery = {}): Promise<PageResult<Account>> {
@@ -62,19 +86,22 @@ export const accountService = {
     return request(() => fetchUsers({ ...query }));
   },
 
+  // Tạo tài khoản qua POST /api/Auth/register (có nhận counterId và unitId).
+  // Lưu ý: API này không nhận status nên trạng thái do BE tự đặt.
   async create(body: AccountCreateBody): Promise<void> {
     return request(async () => {
-      await axios.post('/api/v1/users', {
-        fullName: body.fullName,
-        username: body.username,
-        password: body.password,
-        confirmPassword: body.password,
+      const counterId = pickCounterId(body as CreateBodyWithCounter);
+      await axios.post('/api/Auth/register', {
+        name: body.fullName,
         email: body.email,
-        phone: body.phone,
+        numberPhone: body.phone,
+        userName: body.username,
+        password: body.password,
+        rePassword: body.password,
         roleId: Number(body.roleId),
-        status: body.status,
+        unitId: getUnitIdFromToken(),
+        ...(counterId ? { counterId } : {}),
       });
-      // TODO: BE chưa nhận counterIds khi tạo tài khoản
     });
   },
 

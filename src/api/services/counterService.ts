@@ -158,7 +158,14 @@ const userParams = () => ({ userId: getCurrentUserId() });
 export const counterService = {
     // Danh sách quầy để chọn trong form của module khác (đường dẫn API tạm, chờ backend)
     async getAll(): Promise<Counter[]> {
-        return delay(300).then(() => countersMock);
+        return request(async () => {
+            const res = await axios.get<PageResult<CounterDto>>('/api/Counters', {
+                params: { page: 1, pageSize: 100 },
+            });
+            return res.data.items.map(
+                (c) => ({ counterId: String(c.id), counterName: c.name }) as unknown as Counter,
+            );
+        });
     },
 
     // ===== Đọc dữ liệu =====
@@ -234,6 +241,29 @@ export const counterService = {
         });
     },
 
+    async recallSkippedTicket(counterId: string, ticketNumber: string): Promise<QueueTicket> {
+        return request(async () => {
+            const queueRes = await axios.get<PageResult<QueueTicketDto>>(
+                `/api/Counters/${counterId}/queue/tickets/filter`,
+                { params: { keyword: ticketNumber, page: 1, pageSize: 100 } },
+            );
+            const queueTicket = queueRes.data.items.find(
+                (ticket) => ticket.number === ticketNumber,
+            );
+            if (!queueTicket) {
+                throw new Error(`Không tìm thấy số ${ticketNumber} trong danh sách quầy`);
+            }
+
+            const res = await axios.post(`/api/Counters/${counterId}/queue/call`, {
+                sttId: queueTicket.id,
+                count: 1,
+            });
+            const ticket = toCalledList(res.data)[0];
+            if (!ticket) throw new Error('BE không trả về số gọi lại');
+            return { ...ticket, id: ticket.id || queueTicket.id };
+        });
+    },
+
     // Hoàn thành hoặc bỏ qua (vắng) các số: gọi lần lượt từng số
     async finishTickets(
         counterId: string,
@@ -257,7 +287,7 @@ export const counterService = {
         return request(async () => {
             const body = { sttId: ticket.id, ticketNumber: ticket.number, repeatCount: 1 };
             const res = await axios.post<AudioCallEventDto>(
-                `/api/v1/dsp/counters/${counterId}/play-audio`,
+                `/api/dsp/counters/${counterId}/play-audio`,
                 body,
                 { params: body },
             );

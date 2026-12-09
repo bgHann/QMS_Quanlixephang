@@ -157,19 +157,19 @@ export const reviewService = {
     return data.items;
   },
 
-  // GET /alta-api/api/configs/display
+  // GET /api/configs/display
   async getDisplayConfig(): Promise<DisplayConfig> {
     const { data } = await axios.get<DisplayConfig>(
-      "/alta-api/api/configs/display",
+      "/api/configs/display",
     );
 
     return data;
   },
 
-  // GET /alta-api/api/configs/display/colors
+  // GET /api/configs/display/colors
   async getDisplayColors(): Promise<DisplayColor[]> {
     const { data } = await axios.get<DisplayColor[]>(
-      "/alta-api/api/configs/display/colors",
+      "/api/configs/display/colors",
     );
 
     if (!Array.isArray(data)) {
@@ -179,7 +179,7 @@ export const reviewService = {
     return data;
   },
 
-  // PUT /alta-api/api/configs/display
+  // PUT /api/configs/display
   async updateDisplayConfig(data: {
     unitName: string;
     bannerText: string;
@@ -208,7 +208,7 @@ export const reviewService = {
     }
 
     // axios tự đặt Content-Type multipart cho FormData
-    await axios.put("/alta-api/api/configs/display", formData);
+    await axios.put("/api/configs/display", formData);
   },
 
   // =====================================

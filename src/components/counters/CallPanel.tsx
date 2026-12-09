@@ -49,10 +49,6 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
   const [busy, setBusy] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [mode, setMode] = useState<"single" | "multi">("multi");
-  const [recalled, setRecalled] = useState<{
-    number: string;
-    serviceName: string;
-  } | null>(null);
 
   const processing = calling.filter((c) => c.callState === "PROCESSING");
   const hasProcessing = processing.length > 0;
@@ -61,11 +57,6 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
   const noneChecked = checkedTickets.length === 0;
   const allChecked =
     hasProcessing && checkedTickets.length === processing.length;
-  useEffect(() => {
-    if (!recalled) return;
-    const t = setTimeout(() => setRecalled(null), 10000);
-    return () => clearTimeout(t);
-  }, [recalled]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(dayjs()), 30000);
@@ -107,7 +98,6 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
       }));
       setCalling(next); // bỏ các số đã xử lý ở lượt trước
       setMode(count === 1 ? "single" : "multi");
-      setRecalled(null);
       setChecked(next.map((t) => t.id));
       void speak(next);
       onChanged();
@@ -144,7 +134,43 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
     message.success(
       `Đang gọi lại số ${checkedTickets.map((t) => t.number).join(", ")}`,
     );
+    checkedTickets.forEach((ticket) => notifyDisplay(counterId, ticket.number));
     void speak(checkedTickets);
+  };
+
+  const handleHistoryRecall = async (item: HandlingHistory) => {
+    if (hasProcessing) {
+      message.info("Vui lòng xử lý xong số đang gọi trước");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const ticket = await counterService.recallSkippedTicket(
+        counterId,
+        item.number,
+      );
+      const recalledTicket: CallingTicket = {
+        ...ticket,
+        id: ticket.id || item.id,
+        number: ticket.number || item.number,
+        serviceName: ticket.serviceName || item.serviceName,
+        callState: "PROCESSING",
+      };
+      setCalling([recalledTicket]);
+      setMode("single");
+      setChecked([recalledTicket.id]);
+      notifyDisplay(counterId, recalledTicket.number);
+      void speak([recalledTicket]);
+      onChanged();
+      message.success(`Đang gọi lại số ${recalledTicket.number}`);
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : "Không gọi lại được số",
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   const toggleOne = (id: string) =>
@@ -236,12 +262,7 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
         </div>
 
         <div className={styles.callBody}>
-          {calling.length === 0 && recalled ? (
-            <div className={styles.single}>
-              <div className={styles.currentNumber}>{recalled.number}</div>
-              <div className={styles.currentService}>DV: {recalled.serviceName}</div>
-            </div>
-          ) : calling.length === 0 ? (
+          {calling.length === 0 ? (
             <div className={styles.hint}>
               <div>Vui lòng bấm nút</div>
               <div>
@@ -356,12 +377,8 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
                   size="small"
                   className={styles.recallBtn}
                   icon={<ReloadOutlined />}
-                  onClick={() => {
-                    message.success(`Đang gọi lại số ${h.number}`);
-                    setRecalled({ number: h.number, serviceName: h.serviceName });
-                    notifyDisplay(counterId, h.number);
-                    void speak([{ id: h.number, number: h.number }]);
-                  }}
+                  disabled={busy || hasProcessing}
+                  onClick={() => void handleHistoryRecall(h)}
                 >
 
                 </Button>

@@ -9,7 +9,7 @@ import type {
 } from '../../types/setting';
 
 // ===== Thiết lập hiển thị =====
-const DISPLAY_URL = '/alta-api/api/configs/display'; // tiền tố /alta-api: chờ BE xác nhận
+const DISPLAY_URL = '/api/configs/display';
 
 const IMAGE_BASE = '/';
 
@@ -85,16 +85,16 @@ export const settingService = {
 
     // ===== Thiết lập audio (BE trả dữ liệu thẳng, không có lớp data.data) =====
     async getAudioTemplates(): Promise<AudioTemplate[]> {
-        const res = await axios.get('/api/v1/configs/audio/AudioTemplates');
+        const res = await axios.get('/api/configs/audio/AudioTemplates');
         return res.data;
     },
 
     async saveAudioConfig(body: AudioConfigBody): Promise<void> {
-        await axios.put('/api/v1/configs/audio', body);
+        await axios.put('/api/configs/audio', body);
     },
 
     async previewAudio(body: AudioPreviewBody): Promise<AudioPreviewResult> {
-        const res = await axios.post('/api/v1/configs/audio/preview', body);
+        const res = await axios.post('/api/configs/audio/preview', body);
         return res.data;
     },
 };

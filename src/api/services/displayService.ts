@@ -157,17 +157,17 @@ export const displayService = {
     counterId: number | string,
     showWaitlist = true,
   ): Promise<CounterScreenStateResponse> {
-    const res = await axios.get<CounterScreenStateResponse>(
-      `/api/v1/dsp/counters/${encodeURIComponent(String(counterId))}/screen`,
-      {
-        params: { showWaitlist },
-      },
-    );
+    const data = await displayService.getCounterMultiCall(counterId);
     return {
-      ...res.data,
-      waitingTickets: Array.isArray(res.data?.waitingTickets)
-        ? res.data.waitingTickets
-        : [],
+      currentTime: data.currentTime,
+      counterId: data.counterId,
+      counterName: data.counterName,
+      showWaitlist,
+      screenState: "active",
+      screenMessage: null,
+      isGrayScreen: false,
+      calledTicket: data.callingTickets[0] ?? null,
+      waitingTickets: showWaitlist ? data.waitingTickets : [],
     };
   },
 
@@ -175,7 +175,7 @@ export const displayService = {
     counterId: number | string,
   ): Promise<CounterMultiCallDisplayResponse> {
     const res = await axios.get<CounterMultiCallDisplayResponse>(
-      `/api/v1/dsp/counters/${encodeURIComponent(String(counterId))}/multi-call`,
+      `/api/dsp/counters/${encodeURIComponent(String(counterId))}/multi-call`,
     );
     return {
       ...res.data,
@@ -206,7 +206,7 @@ export const displayService = {
         backgroundImageUrl?: string | null;
         bannerText?: string | null;
         toneColorHex?: string | null;
-      }>("/alta-api/api/configs/display");
+      }>("/api/configs/display");
       if (!res.data) return null;
       return {
         unitName: stripHtml(res.data.unitName),

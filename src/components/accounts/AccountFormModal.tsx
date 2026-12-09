@@ -13,6 +13,10 @@ import styles from './AccountFormModal.module.css';
 // Mã quyền "Xử lý quầy" (chờ BA chốt danh sách quyền đầy đủ)
 const COUNTER_OPERATE = 'COUNTER_OPERATE';
 
+// Vai trò nhân viên quầy luôn được chọn quầy, kể cả khi cột Permissions của BE còn trống
+// (id theo bảng Roles: 3 = Staff, 4 = Technician)
+const COUNTER_ROLE_IDS = ['3', '4'];
+
 interface AccountFormModalProps {
     open: boolean;
     account?: Account | null; // có account => chế độ sửa
@@ -31,7 +35,9 @@ export default function AccountFormModal({ open, account, roles, onClose, onSucc
     const isEdit = !!account;
 
     // Vai trò có quyền "Xử lý quầy" thì mới được (và bắt buộc phải) chọn quầy
-    const needsCounter = roles.find((r) => r.roleId === roleId)?.permissions.includes(COUNTER_OPERATE) ?? false;
+    const hasCounterPermission =
+        roles.find((r) => r.roleId === roleId)?.permissions?.includes(COUNTER_OPERATE) ?? false;
+    const needsCounter = hasCounterPermission || COUNTER_ROLE_IDS.includes(String(roleId));
 
     useEffect(() => {
         counterService
@@ -234,6 +240,7 @@ export default function AccountFormModal({ open, account, roles, onClose, onSucc
                     >
                         <Select<string[]>
                             mode="multiple"
+                            maxCount={1} // BE chỉ lưu một quầy cho mỗi tài khoản (Users.CounterId)
                             maxTagCount="responsive"
                             placeholder="Chọn quầy dịch vụ xử lý"
                             className={styles.select}
