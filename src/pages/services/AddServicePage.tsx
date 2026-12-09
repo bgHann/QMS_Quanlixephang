@@ -144,7 +144,7 @@ export default function AddServicePage() {
           `Đã cập nhật dịch vụ ${updatedService.serviceCode} thành công`,
         );
 
-        navigate(`/services/${encodeURIComponent(updatedService.serviceId)}`);
+        navigate(ROUTES.SERVICES);
 
         return;
       }

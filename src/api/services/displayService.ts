@@ -70,9 +70,35 @@ export interface DisplayConfigInfo {
 export interface CounterOptionInfo {
   id: string;
   name: string;
+  deviceCode?: string | null;
   services: string[];
-  inUse: string;
+  inUse: unknown;
 }
+
+export interface CounterSessionInfo {
+  counterId: number;
+  counterName: string;
+  isActive: boolean;
+  currentUserId: number | null;
+}
+
+export interface MainDisplayTicketItem {
+  id: string;
+  counterId: number;
+  counterName: string;
+  ticketNumber: string;
+}
+
+export interface MainDisplayBoardData {
+  currentTime: string;
+  showWaitlist: boolean;
+  counters: CounterMultiCallDisplayResponse[];
+  callingTickets: MainDisplayTicketItem[];
+  waitingTickets: MainDisplayTicketItem[];
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const normalizeDisplayImageUrl = (raw?: string | null): string | undefined => {
   if (!raw) return undefined;
@@ -88,9 +114,14 @@ const normalizeDisplayImageUrl = (raw?: string | null): string | undefined => {
     return trimmed;
   }
 
+  const base = (axios.defaults.baseURL ?? "").replace(/\/+$/, "");
+
   if (trimmed.startsWith("/")) {
-    const base = axios.defaults.baseURL ?? "";
-    return base ? `${base.replace(/\/+$/, "")}${trimmed}` : trimmed;
+    return base ? `${base}${trimmed}` : trimmed;
+  }
+
+  if (trimmed.includes("/")) {
+    return base ? `${base}/${trimmed}` : `/${trimmed}`;
   }
 
   // Bỏ qua tên file placeholder seed (vd: "bg1.png")
@@ -103,7 +134,12 @@ const normalizeDisplayImageUrl = (raw?: string | null): string | undefined => {
 
 const stripHtml = (value?: string | null): string => {
   if (!value) return "";
-  return value.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
+  return value
+    .replace(/<(br|\/p|\/div|\/li)\s*\/?>/gi, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 };
 
 export const formatDisplayCounterName = (name?: string | null): string => {
@@ -119,63 +155,34 @@ export const formatTicketCode = (
   sttId?: string | null,
   ticketNumber?: number | null,
 ): string => {
-  if (sttId && sttId.trim()) return sttId.trim();
+  const trimmedId = sttId?.trim() ?? "";
+  if (trimmedId && !UUID_REGEX.test(trimmedId)) {
+    return trimmedId;
+  }
   if (ticketNumber !== null && ticketNumber !== undefined) {
     return String(ticketNumber);
   }
+  if (trimmedId) return trimmedId;
   return "—";
 };
 
+const hasTicketValue = (ticket?: DisplayTicketItem | null): boolean =>
+  Boolean(
+    ticket &&
+      ((ticket.sttId && ticket.sttId.trim()) ||
+        (ticket.ticketNumber !== null && ticket.ticketNumber !== undefined)),
+  );
+
 export const displayService = {
-  async getMainDisplayPage(
-    page = 1,
-    showWaitlist = true,
-  ): Promise<DisplayBoardPageResponse> {
-    const res = await axios.get<DisplayBoardPageResponse>(
-      "/api/v1/dsp/main-display/page",
-      {
-        params: { page, showWaitlist },
-      },
-    );
-    return {
-      ...res.data,
-      rows: Array.isArray(res.data?.rows) ? res.data.rows : [],
-    };
-  },
-
-  async getMainDisplayCounterStatus(): Promise<DisplayCounterStatusResponse> {
-    const res = await axios.get<DisplayCounterStatusResponse>(
-      "/api/v1/dsp/main-display/counter-status",
-    );
-    return {
-      ...res.data,
-      counters: Array.isArray(res.data?.counters) ? res.data.counters : [],
-    };
-  },
-
-  async getCounterScreen(
-    counterId: number | string,
-    showWaitlist = true,
-  ): Promise<CounterScreenStateResponse> {
-    const res = await axios.get<CounterScreenStateResponse>(
-      `/api/v1/dsp/counters/${encodeURIComponent(String(counterId))}/screen`,
-      {
-        params: { showWaitlist },
-      },
-    );
-    return {
-      ...res.data,
-      waitingTickets: Array.isArray(res.data?.waitingTickets)
-        ? res.data.waitingTickets
-        : [],
-    };
-  },
-
   async getCounterMultiCall(
     counterId: number | string,
+    waitingLimit = 9,
   ): Promise<CounterMultiCallDisplayResponse> {
     const res = await axios.get<CounterMultiCallDisplayResponse>(
       `/api/v1/dsp/counters/${encodeURIComponent(String(counterId))}/multi-call`,
+      {
+        params: { waitingLimit },
+      },
     );
     return {
       ...res.data,
@@ -189,13 +196,253 @@ export const displayService = {
   },
 
   async getCounters(): Promise<CounterOptionInfo[]> {
-    const res = await axios.get<{ items?: CounterOptionInfo[] }>(
-      "/api/Counters",
-      {
-        params: { page: 1, pageSize: 100 },
-      },
+    const res = await axios.get<
+      CounterOptionInfo[] | { items?: CounterOptionInfo[] }
+    >("/api/Counters", {
+      params: { page: 1, pageSize: 100 },
+    });
+    const rawItems = Array.isArray(res.data)
+      ? res.data
+      : Array.isArray(res.data?.items)
+        ? res.data.items
+        : [];
+    return rawItems.map((item) => ({
+      ...item,
+      id: String(item.id),
+      services: Array.isArray(item.services) ? item.services : [],
+    }));
+  },
+
+  async getCounterSession(
+    counterId: number | string,
+  ): Promise<CounterSessionInfo | null> {
+    try {
+      const res = await axios.get<CounterSessionInfo>(
+        `/api/counters/${encodeURIComponent(String(counterId))}/session`,
+      );
+      return res.data ?? null;
+    } catch {
+      return null;
+    }
+  },
+
+  async getMainDisplayBoard(options?: {
+    counterId?: string | null;
+    showWaitlist?: boolean;
+    waitingLimit?: number;
+  }): Promise<MainDisplayBoardData> {
+    const showWaitlist = options?.showWaitlist ?? true;
+    const waitingLimit = options?.waitingLimit ?? 9;
+
+    let counterNameMap = new Map<string, string>();
+    let multiCalls: CounterMultiCallDisplayResponse[] = [];
+
+    if (options?.counterId) {
+      const single = await this.getCounterMultiCall(
+        options.counterId,
+        waitingLimit,
+      );
+      multiCalls = [single];
+    } else {
+      const counters = await this.getCounters();
+      counterNameMap = new Map(counters.map((c) => [String(c.id), c.name]));
+
+      if (counters.length > 0) {
+        const results = await Promise.allSettled(
+          counters.map((c) => this.getCounterMultiCall(c.id, waitingLimit)),
+        );
+
+        const fulfilled: CounterMultiCallDisplayResponse[] = [];
+        let firstError: unknown = null;
+
+        for (const result of results) {
+          if (result.status === "fulfilled") {
+            fulfilled.push(result.value);
+          } else if (!firstError) {
+            firstError = result.reason;
+          }
+        }
+
+        if (fulfilled.length === 0 && firstError) {
+          throw firstError;
+        }
+
+        multiCalls = fulfilled;
+      }
+    }
+
+    const normalizedCounters = multiCalls.map((mc) => ({
+      ...mc,
+      counterName:
+        mc.counterName?.trim() ||
+        counterNameMap.get(String(mc.counterId)) ||
+        String(mc.counterId),
+    }));
+
+    const callingTickets: MainDisplayTicketItem[] = [];
+    const callingKeysByCounter = new Map<number, Set<string>>();
+
+    for (const mc of normalizedCounters) {
+      const counterLabel = formatDisplayCounterName(mc.counterName);
+      const seen = new Set<string>();
+      callingKeysByCounter.set(mc.counterId, seen);
+
+      for (const ticket of mc.callingTickets) {
+        if (!hasTicketValue(ticket)) continue;
+        const ticketCode = formatTicketCode(ticket.sttId, ticket.ticketNumber);
+        if (seen.has(ticketCode)) continue;
+        seen.add(ticketCode);
+
+        callingTickets.push({
+          id: `call-${mc.counterId}-${ticketCode}`,
+          counterId: mc.counterId,
+          counterName: counterLabel,
+          ticketNumber: ticketCode,
+        });
+      }
+    }
+
+    // Phân bổ hàng chờ đều giữa các quầy (round-robin) để không bị một quầy chiếm hết bảng
+    const waitingTickets: MainDisplayTicketItem[] = [];
+    if (showWaitlist) {
+      const waitingQueues = normalizedCounters.map((mc) => {
+        const callingSet = callingKeysByCounter.get(mc.counterId) ?? new Set();
+        const seenWaiting = new Set<string>();
+        const tickets: MainDisplayTicketItem[] = [];
+        const counterLabel = formatDisplayCounterName(mc.counterName);
+
+        for (const ticket of mc.waitingTickets) {
+          if (!hasTicketValue(ticket)) continue;
+          const ticketCode = formatTicketCode(
+            ticket.sttId,
+            ticket.ticketNumber,
+          );
+          if (callingSet.has(ticketCode) || seenWaiting.has(ticketCode)) {
+            continue;
+          }
+          seenWaiting.add(ticketCode);
+          tickets.push({
+            id: `wait-${mc.counterId}-${ticketCode}`,
+            counterId: mc.counterId,
+            counterName: counterLabel,
+            ticketNumber: ticketCode,
+          });
+        }
+        return tickets;
+      });
+
+      const maxWaitingLen = Math.max(0, ...waitingQueues.map((q) => q.length));
+      for (let idx = 0; idx < maxWaitingLen; idx++) {
+        for (const queue of waitingQueues) {
+          const item = queue[idx];
+          if (item) {
+            waitingTickets.push(item);
+          }
+        }
+      }
+    }
+
+    return {
+      currentTime: normalizedCounters[0]?.currentTime || new Date().toISOString(),
+      showWaitlist,
+      counters: normalizedCounters,
+      callingTickets,
+      waitingTickets,
+    };
+  },
+
+  async getMainDisplayPage(
+    page = 1,
+    showWaitlist = true,
+    pageSize = 3,
+  ): Promise<DisplayBoardPageResponse> {
+    const board = await this.getMainDisplayBoard({ showWaitlist });
+    const allRows: DisplayBoardRow[] = board.counters.map((mc) => {
+      const firstCalled = mc.callingTickets.find(hasTicketValue) ?? null;
+      const firstWaiting = showWaitlist
+        ? (mc.waitingTickets.find(hasTicketValue) ?? null)
+        : null;
+      return {
+        counterId: mc.counterId,
+        counterName: mc.counterName,
+        calledSttId: firstCalled?.sttId ?? null,
+        calledTicketNumber: firstCalled?.ticketNumber ?? null,
+        waitingSttId: firstWaiting?.sttId ?? null,
+        waitingTicketNumber: firstWaiting?.ticketNumber ?? null,
+      };
+    });
+
+    const totalRows = allRows.length;
+    const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+    const safePage = Math.min(Math.max(1, page), totalPages);
+    const startIndex = (safePage - 1) * pageSize;
+
+    return {
+      currentTime: board.currentTime,
+      showWaitlist,
+      page: safePage,
+      pageSize,
+      totalPages,
+      totalRows,
+      autoSwitchSeconds: 15,
+      nextPage: safePage < totalPages ? safePage + 1 : 1,
+      rows: allRows.slice(startIndex, startIndex + pageSize),
+    };
+  },
+
+  async getMainDisplayCounterStatus(): Promise<DisplayCounterStatusResponse> {
+    const counters = await this.getCounters();
+    const sessions = await Promise.all(
+      counters.map((c) => this.getCounterSession(c.id)),
     );
-    return Array.isArray(res.data?.items) ? res.data.items : [];
+
+    return {
+      currentTime: new Date().toISOString(),
+      counters: counters.map((counter, idx) => {
+        const session = sessions[idx];
+        const isActive = session ? session.isActive : true;
+        const isServing = Boolean(
+          session?.isActive && session.currentUserId !== null,
+        );
+        return {
+          counterId: Number(counter.id),
+          counterName: counter.name,
+          counterStatus: isActive ? "ACTIVE" : "CLOSED",
+          isServing,
+          isDimmed: !isActive,
+        };
+      }),
+    };
+  },
+
+  async getCounterScreen(
+    counterId: number | string,
+    showWaitlist = true,
+  ): Promise<CounterScreenStateResponse> {
+    const [multiCall, session] = await Promise.all([
+      this.getCounterMultiCall(counterId, 9),
+      this.getCounterSession(counterId),
+    ]);
+
+    const isClosed = session !== null && session.isActive === false;
+    const firstCalled = multiCall.callingTickets.find(hasTicketValue) ?? null;
+
+    return {
+      currentTime: multiCall.currentTime || new Date().toISOString(),
+      counterId: multiCall.counterId,
+      counterName:
+        multiCall.counterName?.trim() ||
+        session?.counterName?.trim() ||
+        String(counterId),
+      showWaitlist,
+      screenState: isClosed ? "closed" : "active",
+      screenMessage: isClosed ? "QUẦY ĐÃ ĐÓNG" : null,
+      isGrayScreen: isClosed,
+      calledTicket: firstCalled,
+      waitingTickets: showWaitlist
+        ? multiCall.waitingTickets.filter(hasTicketValue)
+        : [],
+    };
   },
 
   async getDisplayConfig(): Promise<DisplayConfigInfo | null> {

@@ -36,10 +36,6 @@ import DeviceCodeModal from "../../components/devices/DeviceCodeModal";
 import LoginConfirmModal from "../../components/devices/LoginConfirmModal";
 
 import AddDeviceModal from "../../components/devices/AddDeviceModal";
-
-import type { AddDeviceFormValues } from "../../components/devices/AddDeviceModal";
-
-import DeviceInfoModal from "../../components/devices/DeviceInfoModal";
 import DeleteDeviceModal from "../../components/devices/DeleteDeviceModal";
 import EditDeviceModal from "../../components/devices/EditDeviceModal";
 
@@ -78,14 +74,9 @@ export default function DeviceListPage() {
   // Trạng thái đóng/mở Popup Thêm thiết bị
   const [addDeviceModalOpen, setAddDeviceModalOpen] = useState(false);
 
-  const [deviceInfoModalOpen, setDeviceInfoModalOpen] = useState(false);
-
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const [deleteTargetIds, setDeleteTargetIds] = useState<string[]>([]);
-
-  const [newDeviceInfo, setNewDeviceInfo] =
-    useState<AddDeviceFormValues | null>(null);
 
   const [searchText, setSearchText] = useState("");
 
@@ -639,14 +630,8 @@ export default function DeviceListPage() {
             setPage(1);
             setRefreshKey((prev) => prev + 1);
 
-            // 4. Lưu thông tin để hiển thị popup hiện tại
-            setNewDeviceInfo(values);
-
-            // 5. Đóng popup thêm thiết bị
+            // 4. Đóng popup thêm thiết bị và giữ nguyên ở trang danh sách
             setAddDeviceModalOpen(false);
-
-            // 6. Mở popup thông tin thiết bị
-            setDeviceInfoModalOpen(true);
           } catch (error) {
             const errorMessage =
               error instanceof Error
@@ -655,13 +640,6 @@ export default function DeviceListPage() {
 
             message.error(errorMessage);
           }
-        }}
-      />
-      <DeviceInfoModal
-        open={deviceInfoModalOpen}
-        device={newDeviceInfo}
-        onClose={() => {
-          setDeviceInfoModalOpen(false);
         }}
       />
       <DeleteDeviceModal

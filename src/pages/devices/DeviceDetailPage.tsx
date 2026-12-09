@@ -386,15 +386,14 @@ export default function DeviceDetailPage() {
               return;
             }
 
-            // Cập nhật thông tin hiển thị ngay trên trang Chi tiết
-            setDevice(updatedDevice);
-
-            // Đóng popup
+            // Đóng popup và chuyển về trang danh sách thiết bị
             setEditModalOpen(false);
 
             message.success(
               `Đã cập nhật thiết bị ${updatedDevice.deviceCode} thành công`,
             );
+
+            navigate(ROUTES.DEVICES);
           } catch (error) {
             console.error("Lỗi cập nhật thiết bị:", error);
             message.error(
