@@ -13,18 +13,19 @@ import {
   Upload,
   message,
 } from "antd";
+
 import {
   SearchOutlined,
   PlusOutlined,
   SettingOutlined,
   DeleteOutlined,
   EditOutlined,
-  InfoCircleOutlined,
   UploadOutlined,
   CopyOutlined,
   CloseOutlined,
   HolderOutlined,
 } from "@ant-design/icons";
+
 import type { ColumnsType } from "antd/es/table";
 import type { UploadProps } from "antd";
 
@@ -33,6 +34,7 @@ import type {
   ApiCounterItem,
   DisplayConfig,
 } from "../../api/services/reviewService";
+
 import type {
   ReviewTemplate as ReviewTemplateData,
   ReviewQuestion,
@@ -87,9 +89,9 @@ const ReviewTemplate = () => {
 
   const [displayConfig, setDisplayConfig] =
     useState<DisplayConfig | null>(null);
+
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
 
-  // State điều khiển hộp thoại xác nhận xóa
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -150,6 +152,7 @@ const ReviewTemplate = () => {
       const result = await reviewService.getDisplayConfig();
 
       setDisplayConfig(result);
+
       setSelectedTemplateId(
         result.evaluationTemplateId != null
           ? String(result.evaluationTemplateId)
@@ -542,25 +545,6 @@ const ReviewTemplate = () => {
       align: "center",
       render: (_, record) => (
         <div className={styles.actions}>
-          <Tooltip title="Thông tin mẫu">
-            <InfoCircleOutlined
-              onClick={() =>
-                Modal.info({
-                  title: "Thông tin mẫu đánh giá",
-                  content: (
-                    <div>
-                      <p>Mã đánh giá: {record.code}</p>
-                      <p>Tên đánh giá: {record.name}</p>
-                      <p>Nội dung: {record.content}</p>
-                      <p>Số câu hỏi: {record.questions}</p>
-                      <p>Quầy áp dụng: {record.counter}</p>
-                    </div>
-                  ),
-                })
-              }
-            />
-          </Tooltip>
-
           <Tooltip title="Chỉnh sửa">
             <EditOutlined onClick={() => openEditEditor(record)} />
           </Tooltip>
@@ -820,6 +804,7 @@ const ReviewTemplate = () => {
           >
             Hủy bỏ
           </Button>
+
           <Button
             htmlType="button"
             type="primary"
@@ -874,86 +859,90 @@ const ReviewTemplate = () => {
         </div>
       </div>
 
-      <div className={styles.tableWrapper}>
-        <Table
-          rowKey="key"
-          columns={columns}
-          dataSource={pageData}
-          loading={loading}
-          rowSelection={rowSelection}
-          pagination={false}
-          size="middle"
-          tableLayout="fixed"
-          rowClassName={(record) =>
-            selectedRowKeys.includes(record.key) ? styles.selectedRow : ""
-          }
-        />
-      </div>
+      {/* Bảng danh sách và thanh công cụ */}
+      <div className={styles.tableWithActions}>
+        <div className={styles.tableContent}>
+          <div className={styles.tableWrapper}>
+            <Table
+              rowKey="key"
+              columns={columns}
+              dataSource={pageData}
+              loading={loading}
+              rowSelection={rowSelection}
+              pagination={false}
+              size="middle"
+              tableLayout="fixed"
+              rowClassName={(record) =>
+                selectedRowKeys.includes(record.key)
+                  ? styles.selectedRow
+                  : ""
+              }
+            />
+          </div>
 
-      <div className={styles.footer}>
-        <div className={styles.pageSize}>
-          <span>Đang hiển thị</span>
-          <Select
-            value={pageSize}
-            onChange={(value) => {
-              setPageSize(value);
-              setPage(1);
-            }}
-            options={[
-              { label: "10", value: 10 },
-              { label: "20", value: 20 },
-              { label: "50", value: 50 },
-            ]}
-          />
-          <span>kết quả</span>
+          <div className={styles.footer}>
+            <div className={styles.pageSize}>
+              <span>Đang hiển thị</span>
+              <Select
+                value={pageSize}
+                onChange={(value) => {
+                  setPageSize(value);
+                  setPage(1);
+                }}
+                options={[
+                  { label: "10", value: 10 },
+                  { label: "20", value: 20 },
+                  { label: "50", value: 50 },
+                ]}
+              />
+              <span>kết quả</span>
+            </div>
+
+            <Pagination
+              current={page}
+              pageSize={pageSize}
+              total={filteredData.length}
+              onChange={setPage}
+              showSizeChanger={false}
+              itemRender={(_, type, originalElement) => {
+                if (type === "prev") return <span>‹ Trước</span>;
+                if (type === "next") return <span>Sau ›</span>;
+                return originalElement;
+              }}
+            />
+          </div>
         </div>
 
-        <Pagination
-          current={page}
-          pageSize={pageSize}
-          total={filteredData.length}
-          onChange={setPage}
-          showSizeChanger={false}
-          itemRender={(_, type, originalElement) => {
-            if (type === "prev") return <span>‹ Trước</span>;
-            if (type === "next") return <span>Sau ›</span>;
-            return originalElement;
-          }}
-        />
-      </div>
+        {/* Thanh công cụ bên phải */}
+        <div className={styles.sideActions}>
+          <Tooltip title="Thêm mẫu đánh giá" placement="left">
+            <Button
+              htmlType="button"
+              icon={<PlusOutlined />}
+              onClick={openAddEditor}
+            />
+          </Tooltip>
 
-      <div className={styles.sideActions}>
-        <Tooltip title="Thêm mẫu đánh giá">
-          <Button
-            htmlType="button"
-            onClick={openAddEditor}
-            icon={<PlusOutlined />}
-          />
-        </Tooltip>
+          <Tooltip title="Cài đặt đánh giá" placement="left">
+            <Button
+              htmlType="button"
+              icon={<SettingOutlined />}
+              onClick={() => {
+                setSettingOpen(true);
+                loadDisplayConfig();
+              }}
+            />
+          </Tooltip>
 
-        <Tooltip title="Cài đặt đánh giá">
-          <Button
-            htmlType="button"
-            onClick={() => {
-              setSettingOpen(true);
-              loadDisplayConfig();
-            }}
-            icon={<SettingOutlined />}
-          />
-        </Tooltip>
-
-        <Tooltip title="Xóa mẫu đã chọn">
-          <Button
-            htmlType="button"
-            className={styles.deleteButton}
-            icon={<DeleteOutlined />}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              deleteSelected();
-            }}
-          />
-        </Tooltip>
+          <Tooltip title="Xóa mẫu đã chọn" placement="left">
+            <Button
+              htmlType="button"
+              className={styles.deleteButton}
+              icon={<DeleteOutlined />}
+              onClick={deleteSelected}
+            />
+          </Tooltip>
+        </div>
       </div>
 
       {/* MODAL CÀI ĐẶT ĐÁNH GIÁ */}

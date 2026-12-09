@@ -7,6 +7,8 @@ interface ServicePieChartProps {
   data: ServiceRatio[];
 }
 
+const PIE_COLORS = ["#FF9640", "#F87171", "#22C55E", "#3B82F6", "#22D3EE"];
+
 // hàm hiển thị tên dịch vụ bên trong biểu đồ
 const renderInnerLabel = ({
   cx,
@@ -48,53 +50,61 @@ const renderInnerLabel = ({
 };
 
 const ServicePieChart = ({ data }: ServicePieChartProps) => {
+  const hasData = data.some(
+    (item) => Number.isFinite(item.value) && item.value > 0,
+  );
+
   return (
     <div className={styles.container}>
-      <h3 className={styles.title}>Tỷ lệ dịch vụ được sử dụng</h3>
+      <h3 className={styles.title}>Tỷ lệ cấp số theo dịch vụ</h3>
 
       <div className={styles.chartWrapper}>
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            {/* lớp 1: Biểu đồ và tên dịch vụ */}
-            <Pie
-              data={data}
-              cx="50%"
-              cy="55%"
-              outerRadius="65%"
-              innerRadius={0}
-              dataKey="value"
-              labelLine={false}
-              label={renderInnerLabel}
-              startAngle={90}
-              endAngle={-270}
-            >
-              {data.map((entry, index) => (
-                <Cell
-                  key={`cell-${index}`}
-                  fill={entry.color}
-                  stroke="#FFFFFF"
-                  strokeWidth={1.5}
-                />
-              ))}
-            </Pie>
+        {hasData ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={data}
+                cx="50%"
+                cy="55%"
+                outerRadius="65%"
+                innerRadius={0}
+                dataKey="value"
+                labelLine={false}
+                label={renderInnerLabel}
+                startAngle={90}
+                endAngle={-270}
+              >
+                {data.map((entry, index) => (
+                  <Cell
+                    key={`cell-${index}`}
+                    fill={entry.color ?? PIE_COLORS[index % PIE_COLORS.length]}
+                    stroke="#FFFFFF"
+                    strokeWidth={1.5}
+                  />
+                ))}
+              </Pie>
 
-            {/* lớp 2: Số lượng và đường chỉ dẫn */}
-            <Pie
-              data={data}
-              cx="50%"
-              cy="55%"
-              outerRadius="65%"
-              innerRadius={0}
-              dataKey="value"
-              stroke="none"
-              fill="none"
-              label={({ value }: any) => value}
-              labelLine={{ stroke: "#999999", strokeWidth: 1 }}
-              startAngle={90}
-              endAngle={-270}
-            />
-          </PieChart>
-        </ResponsiveContainer>
+              <Pie
+                data={data}
+                cx="50%"
+                cy="55%"
+                outerRadius="65%"
+                innerRadius={0}
+                dataKey="value"
+                stroke="none"
+                fill="none"
+                label={({ value }: any) => value}
+                labelLine={{ stroke: "#999999", strokeWidth: 1 }}
+                startAngle={90}
+                endAngle={-270}
+              />
+            </PieChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className={styles.emptyState}>
+            Chưa có dữ liệu cấp số theo dịch vụ
+          </div>
+        )}
       </div>
     </div>
   );

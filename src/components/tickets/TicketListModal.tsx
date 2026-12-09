@@ -15,44 +15,88 @@ interface TicketListModalProps {
   pageSize?: number;
 }
 
-// ==================== STATUS ====================
+interface StatusInfo {
+  label: string;
+  color: string;
+}
 
-const getStatusInfo = (status: string) => {
-  switch (status) {
-    case "Waiting":
-      return {
-        label: "Đang chờ",
-        color: "orange",
-      };
-
-    case "Processing":
-      return {
-        label: "Đang sử dụng",
-        color: "blue",
-      };
-
-    case "Completed":
-    case "Used":
-      return {
-        label: "Đã sử dụng",
-        color: "green",
-      };
-
-    case "Absent":
-      return {
-        label: "Vắng mặt",
-        color: "red",
-      };
-
-    default:
-      return {
-        label: status || "Không xác định",
-        color: "default",
-      };
-  }
+const normalizeStatus = (status: string | null | undefined): string => {
+  return String(status ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/[^a-z0-9]/g, "");
 };
 
-// ==================== FORMAT DATE ====================
+const getStatusInfo = (
+  status: string | null | undefined,
+): StatusInfo => {
+  const normalizedStatus = normalizeStatus(status);
+
+  if (
+    normalizedStatus === "waiting" ||
+    normalizedStatus === "dangcho" ||
+    normalizedStatus === "pending" ||
+    normalizedStatus.includes("waiting")
+  ) {
+    return {
+      label: "Đang chờ",
+      color: "orange",
+    };
+  }
+
+  if (
+    normalizedStatus === "processing" ||
+    normalizedStatus === "dangsudung" ||
+    normalizedStatus === "inuse" ||
+    normalizedStatus === "inprogress" ||
+    normalizedStatus.includes("processing")
+  ) {
+    return {
+      label: "Đang sử dụng",
+      color: "blue",
+    };
+  }
+
+  if (
+    normalizedStatus === "completed" ||
+    normalizedStatus === "used" ||
+    normalizedStatus === "dasudung" ||
+    normalizedStatus.includes("completed")
+  ) {
+    return {
+      label: "Đã sử dụng",
+      color: "green",
+    };
+  }
+
+  if (
+    normalizedStatus === "absent" ||
+    normalizedStatus === "vangmat"
+  ) {
+    return {
+      label: "Vắng mặt",
+      color: "red",
+    };
+  }
+
+  if (
+    normalizedStatus === "skipped" ||
+    normalizedStatus === "boqua"
+  ) {
+    return {
+      label: "Bỏ qua",
+      color: "red",
+    };
+  }
+
+  return {
+    label: status?.trim() || "Không xác định",
+    color: "default",
+  };
+};
 
 const formatDateTime = (dateString: string): string => {
   if (!dateString) return "-";
@@ -73,8 +117,6 @@ const formatDateTime = (dateString: string): string => {
   });
 };
 
-// ==================== COMPONENT ====================
-
 const TicketListModal: React.FC<TicketListModalProps> = ({
   filters,
   refreshKey,
@@ -86,14 +128,10 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  // ==================== PAGE SIZE ====================
-
   useEffect(() => {
     setPageSize(initialPageSize);
     setPage(1);
   }, [initialPageSize]);
-
-  // ==================== RESET PAGE ====================
 
   useEffect(() => {
     setPage(1);
@@ -105,8 +143,6 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
     filters.endDate,
     refreshKey,
   ]);
-
-  // ==================== LOAD API ====================
 
   useEffect(() => {
     let isMounted = true;
@@ -125,8 +161,6 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
 
         setTickets(result.items || []);
         setTotal(result.total || 0);
-
-        console.log("API danh sách cấp số toàn hệ thống:", result);
       } catch (error) {
         console.error("Lỗi lấy danh sách cấp số:", error);
 
@@ -157,8 +191,6 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
     filters.endDate,
     refreshKey,
   ]);
-
-  // ==================== TABLE COLUMNS ====================
 
   const columns: ColumnsType<ApiTicket> = [
     {
@@ -197,14 +229,10 @@ const TicketListModal: React.FC<TicketListModalProps> = ({
     },
   ];
 
-  // ==================== PAGINATION ====================
-
   const totalPages = Math.max(
     1,
     Math.ceil(total / pageSize),
   );
-
-  // ==================== RENDER ====================
 
   return (
     <div className={styles.tableWrapper}>

@@ -1,14 +1,11 @@
 import { useEffect, useState } from "react";
 import { getServiceStatistics } from "../../api/services/dashbroadService";
-import type { RatingItem, ServiceRatio } from "../../types/dashbroad";
+import type { RatingItem } from "../../types/dashbroad";
 
 const ratingColors = ["#22D3EE", "#FF9640", "#3B82F6", "#22C55E"];
 
-const pieColors = ["#FF9640", "#F87171", "#22C55E", "#3B82F6", "#22D3EE"];
-
 export default function useServiceStatistics() {
   const [ratingData, setRatingData] = useState<RatingItem[]>([]);
-  const [servicePieData, setServicePieData] = useState<ServiceRatio[]>([]);
 
   const [statisticsLoading, setStatisticsLoading] = useState(true);
   const [statisticsError, setStatisticsError] = useState("");
@@ -32,16 +29,7 @@ export default function useServiceStatistics() {
           color: ratingColors[index % ratingColors.length],
         }));
 
-        const ratios: ServiceRatio[] = data.serviceRatios.map(
-          (item, index) => ({
-            title: item.serviceName,
-            value: item.totalUsed,
-            color: pieColors[index % pieColors.length],
-          }),
-        );
-
         setRatingData(ratings);
-        setServicePieData(ratios);
       } catch (error) {
         if (!ignore) {
           setStatisticsError("Không thể tải thống kê dịch vụ");
@@ -63,7 +51,6 @@ export default function useServiceStatistics() {
 
   return {
     ratingData,
-    servicePieData,
     statisticsLoading,
     statisticsError,
   };

@@ -9,7 +9,7 @@
 
 .content {
   position: relative;
-  padding: 12px 24px 20px;
+  padding: 0 24px 20px 5px;
 }
 
 .tabs {
@@ -43,4 +43,17 @@
 .tabs button.activeTab {
   background: #ff7900;
   color: #fff;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+  .content {
+    padding: 0 14px 20px;
+  }
+
+  .tabs button {
+    min-width: 120px;
+    padding: 0 12px;
+  }
 }

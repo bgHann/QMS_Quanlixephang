@@ -11,23 +11,6 @@ import type {
   RatingItem,
 } from "../../../types/dashbroad";
 
-// dữ liệu mock biểu đồ tròn
-const servicePieData: ServiceRatio[] = [
-  { title: "Khám tim mạch", value: 275, color: "#FF9640" },
-  { title: "Khác", value: 90, color: "#F87171" },
-  { title: "Khám răng", value: 173, color: "#22C55E" },
-  { title: "Khám mũi họng", value: 187, color: "#3B82F6" },
-  { title: "Khám tai", value: 200, color: "#22D3EE" },
-];
-
-// dữ liệu mock biểu đồ thanh
-const ratingData: RatingItem[] = [
-  { id: "cardio", name: "Tim mạch", value: 340, color: "#22D3EE" },
-  { id: "ent", name: "Mũi họng", value: 500, color: "#FF9640" },
-  { id: "ear", name: "Tai", value: 410, color: "#3B82F6" },
-  { id: "dental", name: "Răng", value: 240, color: "#22C55E" },
-];
-
 // props nhận từ dashboardPage
 interface RightSidebarProps {
   summary: ServicesSummaryReponse | null;
@@ -35,6 +18,8 @@ interface RightSidebarProps {
   error: string;
   ratingData: RatingItem[];
   servicePieData: ServiceRatio[];
+  servicePieLoading: boolean;
+  servicePieError: string;
   statisticsLoading: boolean;
   statisticsError: string;
 }
@@ -45,6 +30,8 @@ const RightSidebar: React.FC<RightSidebarProps> = ({
   error,
   ratingData,
   servicePieData,
+  servicePieLoading,
+  servicePieError,
   statisticsLoading,
   statisticsError,
 }) => {
@@ -137,21 +124,20 @@ const RightSidebar: React.FC<RightSidebarProps> = ({
             />
           ))}
       </div>
-      {statisticsLoading ? (
+      {servicePieLoading ? (
         <p>Đang tải biểu đồ...</p>
+      ) : servicePieError ? (
+        <p role="alert">{servicePieError}</p>
+      ) : (
+        <ServicePieChart data={servicePieData} />
+      )}
+      {statisticsLoading ? (
+        <p>Đang tải biểu đồ đánh giá...</p>
       ) : statisticsError ? (
         <p role="alert">{statisticsError}</p>
       ) : (
-        <>
-          <ServicePieChart data={servicePieData} />
-          <RatingBars data={ratingData} />
-        </>
+        <RatingBars data={ratingData} />
       )}
-      {/* Biểu đồ tròn */}
-      {/* <ServicePieChart data={servicePieData} /> */}
-
-      {/* Biểu đồ thanh */}
-      {/* <RatingBars data={ratingData} /> */}
     </aside>
   );
 };

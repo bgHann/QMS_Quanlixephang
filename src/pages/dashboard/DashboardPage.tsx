@@ -6,6 +6,7 @@ import LineChartSection from "../../components/dashboard/second/LineChartSection
 import BarChartSection from "../../components/dashboard/second/BarChartSection";
 import TicketListModal from "../../components/tickets/TicketListModal";
 
+import type { ServiceRatio } from "../../types/dashbroad";
 import type { Ticket, TicketFilter } from "../../types/ticket";
 
 import useServiceStatistics from "../../hooks/dashboard/useServiceStatistics";
@@ -37,6 +38,13 @@ export default function DashboardPage() {
     timeService,
     setTimeService,
   } = useServiceTickets();
+  const servicePieData: ServiceRatio[] = serviceTickets
+    .filter((item) => Number.isFinite(item.count) && item.count > 0)
+    .map((item) => ({
+      title: item.serviceName,
+      value: item.count,
+      color: item.color,
+    }));
   // topcard
   const { tickets, ticketError, ticketLoading, percent } = useTicketStatus();
   //=========================sidebar
@@ -45,7 +53,7 @@ export default function DashboardPage() {
   const { summary, summaryLoading, summaryError } = useServiceSummary();
   //Thông kê dịch vụ tỷ lệ được sử dụng vf lượng đánh giá trung bìnnh
 
-  const { ratingData, servicePieData, statisticsLoading, statisticsError } =
+  const { ratingData, statisticsLoading, statisticsError } =
     useServiceStatistics();
 
   // dữ liệu bảng danh sách phiếu
@@ -110,6 +118,8 @@ export default function DashboardPage() {
           error={summaryError}
           ratingData={ratingData}
           servicePieData={servicePieData}
+          servicePieLoading={loadingService}
+          servicePieError={errorService}
           statisticsLoading={statisticsLoading}
           statisticsError={statisticsError}
         />

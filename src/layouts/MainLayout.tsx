@@ -1,9 +1,15 @@
+
 import { useState } from "react";
 import { Button, Layout, Menu } from "antd";
 
 import type { MenuProps } from "antd";
 
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import {
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 
@@ -73,19 +79,46 @@ export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false);
 
   const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const page = findPageTitle(pathname);
 
   // Xác định trang cấp số
   const isTicketPage =
-    pathname === ROUTES.TICKETS || pathname.startsWith(`${ROUTES.TICKETS}/`);
+    pathname === ROUTES.TICKETS ||
+    pathname.startsWith(`${ROUTES.TICKETS}/`);
 
-  // Tiêu đề riêng cho trang cấp số
-  const headerTitle = isTicketPage ? "Danh sách cấp số" : page?.title;
+  // Xác định trang đánh giá
+  const isRatingPage =
+    pathname === ROUTES.RATINGS ||
+    pathname.startsWith(`${ROUTES.RATINGS}/`);
 
-  // Hiển thị "Cấp số" phía trên "Danh sách cấp số"
-  const headerParent = isTicketPage ? "Cấp số" : page?.parent;
+  // Xác định tab hiện tại của trang đánh giá
+  const isReviewTemplate =
+    searchParams.get("tab") === "template";
+
+  // Tiêu đề trang cấp số
+  const ticketTitle = "Danh sách cấp số";
+
+  // Tiêu đề trang đánh giá thay đổi theo tab
+  const ratingTitle = isReviewTemplate
+    ? "Cài đặt mẫu đánh giá"
+    : "Danh sách đánh giá";
+
+  // Xác định tiêu đề Header
+  const headerTitle = isTicketPage
+    ? ticketTitle
+    : isRatingPage
+      ? ratingTitle
+      : page?.title;
+
+  // Xác định tiêu đề cấp cha
+  const headerParent = isTicketPage
+    ? "Cấp số"
+    : isRatingPage
+      ? "Đánh giá"
+      : page?.parent;
 
   return (
     <Layout className={styles.layout}>
@@ -126,7 +159,9 @@ export default function MainLayout() {
                   ? ROUTES.DEVICES
                   : pathname,
           ]}
-          defaultOpenKeys={pathname.startsWith("/settings") ? ["settings"] : []}
+          defaultOpenKeys={
+            pathname.startsWith("/settings") ? ["settings"] : []
+          }
           onClick={({ key }) => navigate(key)}
           className={styles.menu}
         />
@@ -138,9 +173,14 @@ export default function MainLayout() {
         <Header className={styles.header}>
           <div className={styles.headerTitleWrap}>
             {headerParent && (
-              <div className={styles.pageParent}>{headerParent}</div>
+              <div className={styles.pageParent}>
+                {headerParent}
+              </div>
             )}
-            <div className={styles.pageTitle}>{headerTitle}</div>
+
+            <div className={styles.pageTitle}>
+              {headerTitle}
+            </div>
           </div>
 
           <HeaderUser />

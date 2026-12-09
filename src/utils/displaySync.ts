@@ -6,7 +6,7 @@ export interface DisplaySyncTicket {
 export interface CounterLiveCallState {
   counterId: string;
   tickets: DisplaySyncTicket[];
-  type: "call" | "recall";
+  type: "call" | "recall" | "finish";
   updatedAt: number;
 }
 
@@ -67,7 +67,10 @@ export const readDisplayLiveState = (): DisplayLiveState => {
         byCounter[String(key)] = {
           counterId: String(entry.counterId ?? key),
           tickets: normalizeTickets(entry.tickets),
-          type: entry.type === "recall" ? "recall" : "call",
+          type:
+            entry.type === "recall" || entry.type === "finish"
+              ? entry.type
+              : "call",
           updatedAt: typeof entry.updatedAt === "number" ? entry.updatedAt : 0,
         };
       }
@@ -124,6 +127,7 @@ export const isLiveCallFreshForFallback = (
   entry: CounterLiveCallState,
 ): boolean => {
   const age = Date.now() - entry.updatedAt;
+  if (entry.type === "finish") return true;
   if (entry.type === "recall") {
     return age <= RECALL_TTL_MS;
   }
@@ -190,6 +194,8 @@ export const notifyDisplayFinish = (
 ): void => {
   const key = String(counterId);
   const finished = normalizeTickets(finishedTickets);
+  if (finished.length === 0) return;
+
   const finishedIds = new Set(finished.map((t) => t.id));
   const finishedNumbers = new Set(finished.map((t) => t.number));
 
@@ -197,21 +203,26 @@ export const notifyDisplayFinish = (
   const state = readDisplayLiveState();
   const existing = state.byCounter[key];
 
-  if (existing) {
-    const remaining = existing.tickets.filter(
-      (t) => !finishedIds.has(t.id) && !finishedNumbers.has(t.number),
-    );
-    if (remaining.length > 0) {
-      state.byCounter[key] = {
-        ...existing,
-        tickets: remaining,
-        updatedAt: now,
-      };
-    } else {
-      delete state.byCounter[key];
-    }
-    writeDisplayLiveState(state);
-  }
+  const remaining = (existing?.tickets ?? []).filter(
+    (t) => !finishedIds.has(t.id) && !finishedNumbers.has(t.number),
+  );
+  state.lastActiveCounterId = key;
+  state.byCounter[key] =
+    remaining.length > 0
+      ? {
+          ...existing,
+          counterId: key,
+          tickets: remaining,
+          type: "call",
+          updatedAt: now,
+        }
+      : {
+          counterId: key,
+          tickets: [finished[finished.length - 1]],
+          type: "finish",
+          updatedAt: now,
+        };
+  writeDisplayLiveState(state);
 
   broadcastMessage({
     type: "finish",

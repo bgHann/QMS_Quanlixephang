@@ -34,6 +34,11 @@ import StartCart from "../../components/dashboard/topCard/StartCart/StartCart";
 
 const { RangePicker } = DatePicker;
 
+interface ServiceOption {
+  label: string;
+  value: string;
+}
+
 const defaultStatistics: TicketDashboardStatus = {
   totalIssued: 0,
   totalWaiting: 0,
@@ -44,19 +49,21 @@ const defaultStatistics: TicketDashboardStatus = {
 const TicketListPage: React.FC = () => {
   const [filters, setFilters] = useState<TicketFilter>({});
 
+  const [serviceOptions, setServiceOptions] = useState<ServiceOption[]>([]);
+  const [loadingServices, setLoadingServices] = useState(false);
+
   const [issueOpen, setIssueOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
 
-  const [selectedTicket, setSelectedTicket] =
-    useState<Ticket | null>(null);
-
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+
   const [refreshKey, setRefreshKey] = useState(0);
 
   const [statistics, setStatistics] =
     useState<TicketDashboardStatus>(defaultStatistics);
 
-  // ==================== API DASHBOARD ====================
+  // ==================== LOAD DASHBOARD ====================
 
   useEffect(() => {
     let isMounted = true;
@@ -68,8 +75,6 @@ const TicketListPage: React.FC = () => {
         if (isMounted) {
           setStatistics(result);
         }
-
-        console.log("Dashboard ticket status:", result);
       } catch (error) {
         console.error("Lỗi API thống kê:", error);
 
@@ -86,6 +91,45 @@ const TicketListPage: React.FC = () => {
     };
   }, [refreshKey]);
 
+  // ==================== LOAD SERVICES ====================
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadServices = async () => {
+      try {
+        setLoadingServices(true);
+
+        const names = await ticketService.getServiceNamesApi();
+
+        if (isMounted) {
+          setServiceOptions(
+            names.map((name) => ({
+              label: name,
+              value: name,
+            })),
+          );
+        }
+      } catch (error) {
+        console.error("Lỗi lấy danh sách dịch vụ:", error);
+
+        if (isMounted) {
+          message.error("Không thể tải danh sách dịch vụ");
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingServices(false);
+        }
+      }
+    };
+
+    loadServices();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // ==================== REFRESH ====================
 
   const refresh = () => {
@@ -94,15 +138,20 @@ const TicketListPage: React.FC = () => {
 
   // ==================== FILTERS ====================
 
-  // Tìm kiếm theo số thứ tự, tên dịch vụ hoặc nhân viên
   const handleSearch = (keyword: string) => {
     setFilters((prev) => ({
       ...prev,
-      keyword: keyword.trimStart(),
+      keyword,
     }));
   };
 
-  // Lọc theo trạng thái API
+  const handleServiceChange = (serviceName?: string) => {
+    setFilters((prev) => ({
+      ...prev,
+      serviceName: serviceName || undefined,
+    }));
+  };
+
   const handleStatusChange = (status?: string) => {
     setFilters((prev) => ({
       ...prev,
@@ -112,7 +161,6 @@ const TicketListPage: React.FC = () => {
     }));
   };
 
-  // Lọc theo khoảng thời gian
   const handleDateChange = (
     dates: [Dayjs | null, Dayjs | null] | null,
   ) => {
@@ -184,7 +232,6 @@ const TicketListPage: React.FC = () => {
 
       {/* Filters */}
       <div className={styles.filters}>
-        {/* Tìm kiếm */}
         <div className={styles.filterItem}>
           <div className={styles.filterTitle}>
             Tìm kiếm
@@ -201,7 +248,24 @@ const TicketListPage: React.FC = () => {
           />
         </div>
 
-        {/* Trạng thái */}
+        <div className={styles.filterItem}>
+          <div className={styles.filterTitle}>
+            Tên dịch vụ
+          </div>
+
+          <Select
+            placeholder="Tên dịch vụ"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={filters.serviceName || undefined}
+            onChange={handleServiceChange}
+            loading={loadingServices}
+            options={serviceOptions}
+            notFoundContent="Không có dịch vụ"
+          />
+        </div>
+
         <div className={styles.filterItem}>
           <div className={styles.filterTitle}>
             Trạng thái
@@ -213,31 +277,15 @@ const TicketListPage: React.FC = () => {
             value={filters.status || undefined}
             onChange={handleStatusChange}
             options={[
-              {
-                label: "Đang chờ",
-                value: "Waiting",
-              },
-              {
-                label: "Đang sử dụng",
-                value: "Processing",
-              },
-              {
-                label: "Vắng mặt",
-                value: "Absent",
-              },
-              {
-                label: "Đã sử dụng",
-                value: "Completed",
-              },
-              {
-                label: "Đã sử dụng",
-                value: "Used",
-              },
+              { label: "Đang chờ", value: "Waiting" },
+              { label: "Đang sử dụng", value: "Processing" },
+              { label: "Vắng mặt", value: "Absent" },
+              { label: "Đã sử dụng", value: "Completed" },
+              { label: "Bỏ qua", value: "Skipped" },
             ]}
           />
         </div>
 
-        {/* Thời gian */}
         <div className={styles.filterDate}>
           <div className={styles.filterTitle}>
             Chọn thời gian
@@ -257,27 +305,32 @@ const TicketListPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Table danh sách cấp số */}
-      <TicketListModal
-        filters={filters}
-        refreshKey={refreshKey}
-      />
-
-      {/* Floating actions */}
-      <div className={styles.actionButtons}>
-        <Tooltip title="Thiết lập dải số">
-          <Button
-            icon={<FileTextOutlined />}
-            onClick={() => setResetOpen(true)}
+      {/* Bảng danh sách cấp số và thanh công cụ */}
+      <div className={styles.tableWithActions}>
+        <div className={styles.tableContent}>
+          <TicketListModal
+            filters={filters}
+            refreshKey={refreshKey}
           />
-        </Tooltip>
+        </div>
 
-        <Tooltip title="Cấp số mới">
-          <Button
-            icon={<PlusOutlined />}
-            onClick={() => setIssueOpen(true)}
-          />
-        </Tooltip>
+        <div className={styles.actionButtons}>
+          <Tooltip title="Thiết lập dải số" placement="left">
+            <Button
+              htmlType="button"
+              icon={<FileTextOutlined />}
+              onClick={() => setResetOpen(true)}
+            />
+          </Tooltip>
+
+          <Tooltip title="Cấp số mới" placement="left">
+            <Button
+              htmlType="button"
+              icon={<PlusOutlined />}
+              onClick={() => setIssueOpen(true)}
+            />
+          </Tooltip>
+        </div>
       </div>
 
       {/* Modals */}

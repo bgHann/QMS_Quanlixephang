@@ -1,12 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
-import { displayService } from "../../api/services/displayService";
+import {
+  displayService,
+  formatDisplayCounterName,
+} from "../../api/services/displayService";
 import type {
   DisplayConfigInfo,
   MainDisplayTicketItem,
 } from "../../api/services/displayService";
-import { subscribeDisplayUpdates } from "../../utils/displaySync";
+import {
+  getCounterLiveCall,
+  subscribeDisplayUpdates,
+} from "../../utils/displaySync";
 import logo from "../../assets/images/LogoTT.png";
 import styles from "./DisplayPage.module.css";
 
@@ -54,6 +60,7 @@ export default function DisplayPage() {
   const [config, setConfig] = useState<DisplayConfigInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const fetchSequence = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -80,23 +87,24 @@ export default function DisplayPage() {
     let active = true;
 
     const fetchBoard = async () => {
+      const requestSequence = ++fetchSequence.current;
       try {
         const board = await displayService.getMainDisplayBoard({
           counterId: counterIdParam,
           showWaitlist,
         });
-        if (!active) return;
+        if (!active || requestSequence !== fetchSequence.current) return;
 
         setAllCallingTickets(board.callingTickets);
         setAllWaitingTickets(board.waitingTickets);
         setErrorMessage(null);
       } catch (error) {
         console.error("Không thể tải dữ liệu màn hình hiển thị:", error);
-        if (active) {
+        if (active && requestSequence === fetchSequence.current) {
           setErrorMessage("Không thể tải dữ liệu màn hình hiển thị");
         }
       } finally {
-        if (active) {
+        if (active && requestSequence === fetchSequence.current) {
           setLoading(false);
         }
       }
@@ -108,9 +116,39 @@ export default function DisplayPage() {
     }, 5000);
 
     const unsubscribe = subscribeDisplayUpdates((msg) => {
-      if (msg.type === "call" || msg.type === "recall") {
+      if (
+        msg.counterId &&
+        (msg.type === "call" || msg.type === "recall" || msg.type === "finish") &&
+        (!counterIdParam || msg.counterId === counterIdParam)
+      ) {
+        const counterId = msg.counterId;
+        const live = getCounterLiveCall(counterId);
+        const tickets = live?.tickets ?? msg.tickets ?? [];
+        const counterNumber = Number(counterId);
+
+        setAllCallingTickets((current) => {
+          const currentCounterTickets = current.filter(
+            (ticket) => String(ticket.counterId) === counterId,
+          );
+          const counterName =
+            currentCounterTickets[0]?.counterName ??
+            formatDisplayCounterName(counterId);
+          const nextTickets = tickets.map((ticket) => ({
+            id: `call-${counterId}-${ticket.id || ticket.number}`,
+            counterId: counterNumber,
+            counterName,
+            ticketNumber: ticket.number,
+          }));
+
+          return [
+            ...nextTickets,
+            ...current.filter((ticket) => String(ticket.counterId) !== counterId),
+          ];
+        });
         setPage(1);
       }
+
+      fetchSequence.current += 1;
       void fetchBoard();
     });
 

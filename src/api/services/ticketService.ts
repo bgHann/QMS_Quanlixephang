@@ -44,7 +44,7 @@ export type ApiTicketStatus =
   | "Used"
   | string;
 
-// Dữ liệu phiếu cấp số trả về từ API /api/Stickers/tickets
+// Dữ liệu phiếu cấp số trả về từ API
 export interface ApiTicket {
   id: string;
   ticketNumber: string;
@@ -225,6 +225,84 @@ function parseTicketRulesSettings(response: unknown): ApiTicketRulesSettings {
   };
 }
 
+// GET request
+async function apiRequest<T>(endpoint: string): Promise<T> {
+  const { data } = await axios.get<T>(endpoint);
+  return data;
+}
+
+// ==================== SERVICE HELPERS ====================
+
+// Lấy tên dịch vụ từ nhiều dạng response API khác nhau
+function extractServiceNames(payload: unknown): string[] {
+  if (Array.isArray(payload)) {
+    const names = payload
+      .map((item) => {
+        if (typeof item === "string") {
+          return item.trim();
+        }
+
+        if (!item || typeof item !== "object") {
+          return "";
+        }
+
+        const service = item as Record<string, unknown>;
+
+        const name =
+          service.serviceName ??
+          service.ServiceName ??
+          service.name ??
+          service.Name ??
+          service.service_Name ??
+          service.tenDichVu ??
+          service.TenDichVu;
+
+        return typeof name === "string" ? name.trim() : "";
+      })
+      .filter((name): name is string => name.length > 0);
+
+    return Array.from(new Set(names));
+  }
+
+  if (payload && typeof payload === "object") {
+    const data = payload as Record<string, unknown>;
+
+    // Một số API trả về { data: [...] }
+    // hoặc { items: [...] }, { result: [...] }
+    const possibleArrays = [
+      data.items,
+      data.Items,
+      data.data,
+      data.Data,
+      data.result,
+      data.Result,
+      data.services,
+      data.Services,
+    ];
+
+    for (const value of possibleArrays) {
+      if (Array.isArray(value)) {
+        return extractServiceNames(value);
+      }
+    }
+
+    // Trường hợp data được bọc nhiều lớp
+    for (const key of ["data", "Data", "result", "Result"]) {
+      if (data[key] && typeof data[key] === "object") {
+        const result = extractServiceNames(data[key]);
+
+        if (result.length > 0) {
+          return result;
+        }
+      }
+    }
+  }
+
+  return [];
+}
+
+// ==================== FILTER HELPERS ====================
+
 // Chuyển ngày YYYY-MM-DD thành định dạng DateTime API nhận được
 function normalizeDateTime(date: string, isEndDate = false): string {
   if (!date) return date;
@@ -292,7 +370,11 @@ function matchesDate(
   if (!datePart) return true;
 
   const [day, month, year] = datePart.split("/");
-  const ticketDate = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+
+  const ticketDate = `${year}-${month.padStart(
+    2,
+    "0",
+  )}-${day.padStart(2, "0")}`;
 
   if (startDate && ticketDate < startDate) return false;
   if (endDate && ticketDate > endDate) return false;
@@ -303,7 +385,9 @@ function matchesDate(
 // ==================== TICKET SERVICE ====================
 
 export const ticketService = {
-  // API 1: Dashboard thống kê
+  // ==================== DASHBOARD API ====================
+
+  // API 1: Thống kê cấp số
   async getDashboardStatus(): Promise<TicketDashboardStatus> {
     const { data } = await axios.get<TicketDashboardStatus>(
       "/api/Dashboard/tickets/status",
@@ -311,6 +395,19 @@ export const ticketService = {
 
     return data;
   },
+
+  // ==================== SERVICE API ====================
+
+  // Lấy danh sách tên dịch vụ để hiển thị bộ lọc
+  async getServiceNamesApi(): Promise<string[]> {
+    const response = await apiRequest<unknown>(
+      "/api/Services/getAllServices",
+    );
+
+    return extractServiceNames(response);
+  },
+
+  // ==================== TICKET LIST API ====================
 
   // API 2: Danh sách phiếu cấp số toàn hệ thống
   async getFilteredTickets(
@@ -323,22 +420,27 @@ export const ticketService = {
       pageSize,
     };
 
+    // Tìm kiếm theo từ khóa
     if (filters.keyword?.trim()) {
       params.keyword = filters.keyword.trim();
     }
 
+    // Lọc theo tên dịch vụ
     if (filters.serviceName?.trim()) {
       params.serviceName = filters.serviceName.trim();
     }
 
+    // Lọc theo trạng thái
     if (filters.status) {
       params.status = String(filters.status);
     }
 
+    // Lọc từ ngày
     if (filters.startDate) {
       params.startDate = normalizeDateTime(filters.startDate);
     }
 
+    // Lọc đến ngày
     if (filters.endDate) {
       params.endDate = normalizeDateTime(filters.endDate, true);
     }
@@ -429,27 +531,33 @@ export const ticketService = {
   search(filters: TicketFilter): Ticket[] {
     let result = getTickets();
 
+    // Tìm kiếm theo số thứ tự, tên dịch vụ hoặc nhân viên
     if (filters.keyword?.trim()) {
       const keyword = filters.keyword.toLowerCase().trim();
 
       result = result.filter(
         (ticket) =>
-          String(ticket.ticketNumber).toLowerCase().includes(keyword) ||
+          String(ticket.ticketNumber)
+            .toLowerCase()
+            .includes(keyword) ||
           ticket.serviceName.toLowerCase().includes(keyword) ||
           ticket.staffName.toLowerCase().includes(keyword),
       );
     }
 
+    // Lọc theo tên dịch vụ
     if (filters.serviceName) {
       result = result.filter(
         (ticket) => ticket.serviceName === filters.serviceName,
       );
     }
 
+    // Lọc theo trạng thái
     if (filters.status) {
       result = result.filter((ticket) => ticket.status === filters.status);
     }
 
+    // Lọc theo thời gian
     result = result.filter((ticket) =>
       matchesDate(ticket, filters.startDate, filters.endDate),
     );
@@ -473,6 +581,7 @@ export const ticketService = {
     };
   },
 
+  // Cấp số bằng dữ liệu Local Storage
   issueTicket(serviceName: string): Ticket {
     const tickets = getTickets();
     const rules = getRules();
@@ -480,7 +589,9 @@ export const ticketService = {
     const rule = rules.find((r) => r.serviceName === serviceName);
 
     if (!rule) {
-      throw new Error("Không tìm thấy quy tắc cấp số của dịch vụ.");
+      throw new Error(
+        "Không tìm thấy quy tắc cấp số của dịch vụ.",
+      );
     }
 
     if (rule.currentNumber > rule.endNumber) {
@@ -523,7 +634,9 @@ export const ticketService = {
     const tickets = getTickets();
 
     const updated = tickets.map((ticket) =>
-      ticket.id === id ? { ...ticket, status } : ticket,
+      ticket.id === id
+        ? { ...ticket, status }
+        : ticket,
     );
 
     saveStorage(TICKET_KEY, updated);

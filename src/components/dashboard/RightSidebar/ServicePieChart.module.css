@@ -26,6 +26,12 @@
   position: relative;
 }
 
+.emptyState {
+  color: #697386;
+  font-size: 13px;
+  text-align: center;
+}
+
 @media (max-height: 800px) {
   .container {
     flex-basis: 180px;
