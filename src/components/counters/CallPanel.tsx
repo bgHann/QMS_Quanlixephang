@@ -16,18 +16,14 @@ import {
 } from "../../constants/enums";
 import { CallingTicket, HandlingHistory } from "../../types/counter";
 import { playAudioSequence } from "../../utils/playAudioSequence";
+import {
+  notifyDisplayCall,
+  notifyDisplayFinish,
+  notifyDisplayRecall,
+} from "../../utils/displaySync";
 import styles from "./CallPanel.module.css";
 
 const MAX_BATCH = 6; // SRS OPR-03: tối đa 6 số một lần
-const notifyDisplay = (counterId: string, ticketNumber: string) => {
-  try {
-    const channel = new BroadcastChannel("qms-display");
-    channel.postMessage({ type: "recall", counterId, ticketNumber });
-    channel.close();
-  } catch {
-    // trình duyệt không hỗ trợ thì bỏ qua
-  }
-};
 
 interface Props {
   counterId: string;
@@ -109,6 +105,7 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
       setMode(count === 1 ? "single" : "multi");
       setRecalled(null);
       setChecked(next.map((t) => t.id));
+      notifyDisplayCall(counterId, next);
       void speak(next);
       onChanged();
     } catch {
@@ -129,6 +126,7 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
         list.map((c) => (ids.includes(c.id) ? { ...c, callState: result } : c)),
       );
       setChecked([]);
+      notifyDisplayFinish(counterId, checkedTickets);
       await reloadHistory();
       onChanged();
     } catch {
@@ -144,6 +142,7 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
     message.success(
       `Đang gọi lại số ${checkedTickets.map((t) => t.number).join(", ")}`,
     );
+    notifyDisplayRecall(counterId, checkedTickets);
     void speak(checkedTickets);
   };
 
@@ -359,7 +358,9 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
                   onClick={() => {
                     message.success(`Đang gọi lại số ${h.number}`);
                     setRecalled({ number: h.number, serviceName: h.serviceName });
-                    notifyDisplay(counterId, h.number);
+                    notifyDisplayRecall(counterId, [
+                      { id: h.id || h.number, number: h.number },
+                    ]);
                     void speak([{ id: h.number, number: h.number }]);
                   }}
                 >

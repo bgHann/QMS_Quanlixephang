@@ -1,4 +1,10 @@
 import axios from "axios";
+import {
+  getCounterLiveCall,
+  isLiveCallFreshForFallback,
+  readDisplayLiveState,
+} from "../../utils/displaySync";
+import type { DisplaySyncTicket } from "../../utils/displaySync";
 
 export interface DisplayBoardRow {
   counterId: number;
@@ -173,6 +179,73 @@ const hasTicketValue = (ticket?: DisplayTicketItem | null): boolean =>
         (ticket.ticketNumber !== null && ticket.ticketNumber !== undefined)),
   );
 
+const matchesLiveTicket = (
+  ticket: DisplayTicketItem,
+  liveTicket: DisplaySyncTicket,
+): boolean => {
+  const code = formatTicketCode(ticket.sttId, ticket.ticketNumber).toUpperCase();
+  const liveNum = liveTicket.number.trim().toUpperCase();
+  const liveId = liveTicket.id.trim().toUpperCase();
+  const rawSttId = (ticket.sttId ?? "").trim().toUpperCase();
+
+  return (
+    (Boolean(liveNum) && code === liveNum) ||
+    (Boolean(liveId) && rawSttId === liveId) ||
+    (Boolean(liveNum) &&
+      ticket.ticketNumber !== null &&
+      ticket.ticketNumber !== undefined &&
+      String(ticket.ticketNumber) === liveNum)
+  );
+};
+
+// BE trả callingTickets theo thứ tự cũ -> mới, cần đảo để số gọi gần nhất lên đầu
+// đồng thời ưu tiên số vừa gọi/gọi lại từ CallPanel nếu có.
+const prioritizeCallingTickets = (
+  counterId: number | string,
+  callingTickets: DisplayTicketItem[],
+): DisplayTicketItem[] => {
+  const latestFirst = callingTickets.filter(hasTicketValue).reverse();
+  const live = getCounterLiveCall(counterId);
+  const prioritized: DisplayTicketItem[] = [];
+  const seenCodes = new Set<string>();
+
+  const pushUnique = (item: DisplayTicketItem) => {
+    const code = formatTicketCode(item.sttId, item.ticketNumber);
+    if (!code || code === "—" || seenCodes.has(code)) return;
+    seenCodes.add(code);
+    prioritized.push(item);
+  };
+
+  if (live) {
+    const allowFallback = isLiveCallFreshForFallback(live);
+    for (const liveTicket of live.tickets) {
+      const matched = latestFirst.find((t) => matchesLiveTicket(t, liveTicket));
+      if (matched) {
+        const useLiveLabel =
+          Boolean(liveTicket.number) &&
+          (!matched.sttId || UUID_REGEX.test(matched.sttId.trim()));
+        pushUnique(
+          useLiveLabel
+            ? { ...matched, sttId: liveTicket.number }
+            : matched,
+        );
+      } else if (allowFallback) {
+        const numeric = Number(liveTicket.number);
+        pushUnique({
+          sttId: liveTicket.number,
+          ticketNumber: Number.isFinite(numeric) ? numeric : null,
+        });
+      }
+    }
+  }
+
+  for (const ticket of latestFirst) {
+    pushUnique(ticket);
+  }
+
+  return prioritized;
+};
+
 export const displayService = {
   async getCounterMultiCall(
     counterId: number | string,
@@ -277,15 +350,28 @@ export const displayService = {
         mc.counterName?.trim() ||
         counterNameMap.get(String(mc.counterId)) ||
         String(mc.counterId),
+      callingTickets: prioritizeCallingTickets(
+        mc.counterId,
+        mc.callingTickets,
+      ),
     }));
+
+    const liveState = readDisplayLiveState();
+    const countersByRecentCall = [...normalizedCounters].sort((a, b) => {
+      const timeA = liveState.byCounter[String(a.counterId)]?.updatedAt ?? 0;
+      const timeB = liveState.byCounter[String(b.counterId)]?.updatedAt ?? 0;
+      return timeB - timeA;
+    });
 
     const callingTickets: MainDisplayTicketItem[] = [];
     const callingKeysByCounter = new Map<number, Set<string>>();
 
-    for (const mc of normalizedCounters) {
+    // Phân bổ round-robin để mỗi quầy đều đưa số vừa gọi nhất lên đầu trang
+    const callingQueues = countersByRecentCall.map((mc) => {
       const counterLabel = formatDisplayCounterName(mc.counterName);
       const seen = new Set<string>();
       callingKeysByCounter.set(mc.counterId, seen);
+      const tickets: MainDisplayTicketItem[] = [];
 
       for (const ticket of mc.callingTickets) {
         if (!hasTicketValue(ticket)) continue;
@@ -293,12 +379,23 @@ export const displayService = {
         if (seen.has(ticketCode)) continue;
         seen.add(ticketCode);
 
-        callingTickets.push({
+        tickets.push({
           id: `call-${mc.counterId}-${ticketCode}`,
           counterId: mc.counterId,
           counterName: counterLabel,
           ticketNumber: ticketCode,
         });
+      }
+      return tickets;
+    });
+
+    const maxCallingLen = Math.max(0, ...callingQueues.map((q) => q.length));
+    for (let idx = 0; idx < maxCallingLen; idx++) {
+      for (const queue of callingQueues) {
+        const item = queue[idx];
+        if (item) {
+          callingTickets.push(item);
+        }
       }
     }
 
@@ -425,7 +522,14 @@ export const displayService = {
     ]);
 
     const isClosed = session !== null && session.isActive === false;
-    const firstCalled = multiCall.callingTickets.find(hasTicketValue) ?? null;
+    const prioritizedCalling = prioritizeCallingTickets(
+      multiCall.counterId ?? counterId,
+      multiCall.callingTickets,
+    );
+    const latestCalled = prioritizedCalling[0] ?? null;
+    const callingCodes = new Set(
+      prioritizedCalling.map((t) => formatTicketCode(t.sttId, t.ticketNumber)),
+    );
 
     return {
       currentTime: multiCall.currentTime || new Date().toISOString(),
@@ -438,9 +542,13 @@ export const displayService = {
       screenState: isClosed ? "closed" : "active",
       screenMessage: isClosed ? "QUẦY ĐÃ ĐÓNG" : null,
       isGrayScreen: isClosed,
-      calledTicket: firstCalled,
+      calledTicket: latestCalled,
       waitingTickets: showWaitlist
-        ? multiCall.waitingTickets.filter(hasTicketValue)
+        ? multiCall.waitingTickets.filter(
+            (t) =>
+              hasTicketValue(t) &&
+              !callingCodes.has(formatTicketCode(t.sttId, t.ticketNumber)),
+          )
         : [],
     };
   },

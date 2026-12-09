@@ -6,6 +6,7 @@ import type {
   DisplayConfigInfo,
   MainDisplayTicketItem,
 } from "../../api/services/displayService";
+import { subscribeDisplayUpdates } from "../../utils/displaySync";
 import logo from "../../assets/images/LogoTT.png";
 import styles from "./DisplayPage.module.css";
 
@@ -106,25 +107,17 @@ export default function DisplayPage() {
       void fetchBoard();
     }, 5000);
 
-    const channels: BroadcastChannel[] = [];
-    try {
-      for (const name of ["qms-display", "qms-tickets"]) {
-        const ch = new BroadcastChannel(name);
-        ch.onmessage = () => {
-          void fetchBoard();
-        };
-        channels.push(ch);
+    const unsubscribe = subscribeDisplayUpdates((msg) => {
+      if (msg.type === "call" || msg.type === "recall") {
+        setPage(1);
       }
-    } catch {
-      // Trình duyệt không hỗ trợ BroadcastChannel thì dùng polling 5s
-    }
+      void fetchBoard();
+    });
 
     return () => {
       active = false;
       window.clearInterval(pollTimer);
-      for (const ch of channels) {
-        ch.close();
-      }
+      unsubscribe();
     };
   }, [counterIdParam, showWaitlist]);
 

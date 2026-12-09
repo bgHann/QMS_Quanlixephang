@@ -9,6 +9,10 @@ import type {
   CounterScreenStateResponse,
   DisplayConfigInfo,
 } from "../../api/services/displayService";
+import {
+  getLastActiveCounterId,
+  subscribeDisplayUpdates,
+} from "../../utils/displaySync";
 import logo from "../../assets/images/LogoTT.png";
 import styles from "./CounterDisplayPage.module.css";
 
@@ -47,8 +51,13 @@ const resolveDisplayStatus = (
 function CounterDisplayPage() {
   const [searchParams] = useSearchParams();
 
-  const counterId = searchParams.get("counterId") || "1";
+  const counterIdParam = searchParams.get("counterId");
   const statusParam = searchParams.get("status");
+
+  const [activeCounterId, setActiveCounterId] = useState<string>(
+    () => counterIdParam || getLastActiveCounterId() || "1",
+  );
+  const counterId = counterIdParam || activeCounterId;
 
   const [screen, setScreen] = useState<CounterScreenStateResponse | null>(null);
   const [serviceLabel, setServiceLabel] = useState<string>("");
@@ -56,7 +65,14 @@ function CounterDisplayPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (counterIdParam) {
+      setActiveCounterId(counterIdParam);
+    }
+  }, [counterIdParam]);
+
+  useEffect(() => {
     let active = true;
+    setServiceLabel("");
 
     const loadConfigAndCounter = async () => {
       const [cfg, counters] = await Promise.all([
@@ -68,9 +84,9 @@ function CounterDisplayPage() {
       const matched = counters.find(
         (c) => String(c.id) === String(counterId),
       );
-      if (matched?.services?.length) {
-        setServiceLabel(matched.services.join(", "));
-      }
+      setServiceLabel(
+        matched?.services?.length ? matched.services.join(", ") : "",
+      );
     };
 
     void loadConfigAndCounter();
@@ -102,11 +118,25 @@ function CounterDisplayPage() {
       void fetchScreen();
     }, 5000);
 
+    const unsubscribe = subscribeDisplayUpdates((msg) => {
+      if (
+        !counterIdParam &&
+        msg.counterId &&
+        (msg.type === "call" || msg.type === "recall") &&
+        msg.counterId !== counterId
+      ) {
+        setActiveCounterId(msg.counterId);
+        return;
+      }
+      void fetchScreen();
+    });
+
     return () => {
       active = false;
       window.clearInterval(pollTimer);
+      unsubscribe();
     };
-  }, [counterId]);
+  }, [counterId, counterIdParam]);
 
   const displayStatus = resolveDisplayStatus(screen, statusParam);
 

@@ -1,14 +1,8 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  displayService,
-  formatDisplayCounterName,
-  formatTicketCode,
-} from "../../api/services/displayService";
-import type {
-  CounterMultiCallDisplayResponse,
-  DisplayConfigInfo,
-} from "../../api/services/displayService";
+import { displayService } from "../../api/services/displayService";
+import type { DisplayConfigInfo } from "../../api/services/displayService";
+import { subscribeDisplayUpdates } from "../../utils/displaySync";
 import logo from "../../assets/images/LogoTT.png";
 import styles from "./CallMonitorPage.module.css";
 
@@ -103,7 +97,16 @@ export default function CallMonitorPage() {
 
     const fetchCallMonitor = async () => {
       try {
-        const counters = await displayService.getCounters().catch(() => []);
+        const [counters, board] = await Promise.all([
+          displayService.getCounters().catch(() => []),
+          displayService.getMainDisplayBoard({
+            counterId: counterIdParam,
+            showWaitlist: true,
+          }),
+        ]);
+
+        if (!active) return;
+
         const serviceMap = new Map<string, string>();
         for (const c of counters) {
           serviceMap.set(
@@ -112,82 +115,27 @@ export default function CallMonitorPage() {
           );
         }
 
-        let multiCalls: CounterMultiCallDisplayResponse[] = [];
+        const callingList: DisplayTicket[] = board.callingTickets
+          .slice(0, MAX_CARDS_PER_COLUMN)
+          .map((ticket) => ({
+            id: ticket.id,
+            counterName: ticket.counterName,
+            serviceName:
+              serviceMap.get(String(ticket.counterId)) || "Dịch vụ quầy",
+            ticketNumber: ticket.ticketNumber,
+          }));
 
-        if (counterIdParam) {
-          const single = await displayService.getCounterMultiCall(counterIdParam);
-          multiCalls = [single];
-        } else if (counters.length > 0) {
-          const results = await Promise.allSettled(
-            counters.map((c) => displayService.getCounterMultiCall(c.id)),
-          );
-          multiCalls = results
-            .filter(
-              (
-                r,
-              ): r is PromiseFulfilledResult<CounterMultiCallDisplayResponse> =>
-                r.status === "fulfilled",
-            )
-            .map((r) => r.value);
-        }
+        const waitingList: DisplayTicket[] = board.waitingTickets
+          .slice(0, MAX_CARDS_PER_COLUMN)
+          .map((ticket) => ({
+            id: ticket.id,
+            counterName: ticket.counterName,
+            serviceName:
+              serviceMap.get(String(ticket.counterId)) || "Dịch vụ quầy",
+            ticketNumber: ticket.ticketNumber,
+          }));
 
-        if (!active) return;
-
-        const callingList: DisplayTicket[] = [];
-        for (const mc of multiCalls) {
-          const counterLabel = formatDisplayCounterName(mc.counterName);
-          const serviceName =
-            serviceMap.get(String(mc.counterId)) || "Dịch vụ quầy";
-
-          for (const ticket of mc.callingTickets) {
-            const ticketCode = formatTicketCode(
-              ticket.sttId,
-              ticket.ticketNumber,
-            );
-            callingList.push({
-              id: `call-${mc.counterId}-${ticketCode}-${callingList.length}`,
-              counterName: counterLabel,
-              serviceName,
-              ticketNumber: ticketCode,
-            });
-          }
-        }
-
-        // Phân bổ đều số đang chờ giữa các quầy (round-robin) để hiển thị đa quầy
-        const waitingList: DisplayTicket[] = [];
-        const maxWaitingLength = Math.max(
-          0,
-          ...multiCalls.map((mc) => mc.waitingTickets.length),
-        );
-
-        for (
-          let idx = 0;
-          idx < maxWaitingLength && waitingList.length < MAX_CARDS_PER_COLUMN;
-          idx++
-        ) {
-          for (const mc of multiCalls) {
-            if (waitingList.length >= MAX_CARDS_PER_COLUMN) break;
-            const ticket = mc.waitingTickets[idx];
-            if (!ticket) continue;
-
-            const counterLabel = formatDisplayCounterName(mc.counterName);
-            const serviceName =
-              serviceMap.get(String(mc.counterId)) || "Dịch vụ quầy";
-            const ticketCode = formatTicketCode(
-              ticket.sttId,
-              ticket.ticketNumber,
-            );
-
-            waitingList.push({
-              id: `wait-${mc.counterId}-${ticketCode}-${idx}`,
-              counterName: counterLabel,
-              serviceName,
-              ticketNumber: ticketCode,
-            });
-          }
-        }
-
-        setCallingTickets(callingList.slice(0, MAX_CARDS_PER_COLUMN));
+        setCallingTickets(callingList);
         setWaitingTickets(waitingList);
       } catch (error) {
         console.error("Không thể tải dữ liệu theo dõi gọi số:", error);
@@ -203,9 +151,14 @@ export default function CallMonitorPage() {
       void fetchCallMonitor();
     }, 5000);
 
+    const unsubscribe = subscribeDisplayUpdates(() => {
+      void fetchCallMonitor();
+    });
+
     return () => {
       active = false;
       window.clearInterval(pollTimer);
+      unsubscribe();
     };
   }, [counterIdParam]);
 
