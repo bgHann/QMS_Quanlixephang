@@ -9,6 +9,10 @@ import type {
   CounterScreenStateResponse,
   DisplayConfigInfo,
 } from "../../api/services/displayService";
+import {
+  getLastActiveCounterId,
+  subscribeDisplayUpdates,
+} from "../../utils/displaySync";
 import logo from "../../assets/images/LogoTT.png";
 import styles from "./CounterDisplayPage.module.css";
 
@@ -47,49 +51,28 @@ const resolveDisplayStatus = (
 function CounterDisplayPage() {
   const [searchParams] = useSearchParams();
 
-  const counterId = searchParams.get("counterId") || "1";
+  const counterIdParam = searchParams.get("counterId");
   const statusParam = searchParams.get("status");
+
+  const [activeCounterId, setActiveCounterId] = useState<string>(
+    () => counterIdParam || getLastActiveCounterId() || "1",
+  );
+  const counterId = counterIdParam || activeCounterId;
 
   const [screen, setScreen] = useState<CounterScreenStateResponse | null>(null);
   const [serviceLabel, setServiceLabel] = useState<string>("");
   const [config, setConfig] = useState<DisplayConfigInfo | null>(null);
   const [loading, setLoading] = useState(true);
-  const [recalledTicketNumber, setRecalledTicketNumber] = useState<
-    string | null
-  >(null);
 
   useEffect(() => {
-    if (!recalledTicketNumber) return;
-    const timeout = window.setTimeout(() => setRecalledTicketNumber(null), 10000);
-    return () => window.clearTimeout(timeout);
-  }, [recalledTicketNumber]);
-
-  useEffect(() => {
-    if (typeof BroadcastChannel === "undefined") return;
-
-    const channel = new BroadcastChannel("qms-display");
-    const handleMessage = (event: MessageEvent<unknown>) => {
-      if (!event.data || typeof event.data !== "object") return;
-      const data = event.data as Record<string, unknown>;
-      if (
-        data.type !== "recall" ||
-        String(data.counterId) !== counterId ||
-        typeof data.ticketNumber !== "string"
-      ) {
-        return;
-      }
-      setRecalledTicketNumber(data.ticketNumber);
-    };
-
-    channel.addEventListener("message", handleMessage);
-    return () => {
-      channel.removeEventListener("message", handleMessage);
-      channel.close();
-    };
-  }, [counterId]);
+    if (counterIdParam) {
+      setActiveCounterId(counterIdParam);
+    }
+  }, [counterIdParam]);
 
   useEffect(() => {
     let active = true;
+    setServiceLabel("");
 
     const loadConfigAndCounter = async () => {
       const [cfg, counters] = await Promise.all([
@@ -101,9 +84,9 @@ function CounterDisplayPage() {
       const matched = counters.find(
         (c) => String(c.id) === String(counterId),
       );
-      if (matched?.services?.length) {
-        setServiceLabel(matched.services.join(", "));
-      }
+      setServiceLabel(
+        matched?.services?.length ? matched.services.join(", ") : "",
+      );
     };
 
     void loadConfigAndCounter();
@@ -135,11 +118,25 @@ function CounterDisplayPage() {
       void fetchScreen();
     }, 5000);
 
+    const unsubscribe = subscribeDisplayUpdates((msg) => {
+      if (
+        !counterIdParam &&
+        msg.counterId &&
+        (msg.type === "call" || msg.type === "recall") &&
+        msg.counterId !== counterId
+      ) {
+        setActiveCounterId(msg.counterId);
+        return;
+      }
+      void fetchScreen();
+    });
+
     return () => {
       active = false;
       window.clearInterval(pollTimer);
+      unsubscribe();
     };
-  }, [counterId]);
+  }, [counterId, counterIdParam]);
 
   const displayStatus = resolveDisplayStatus(screen, statusParam);
 
@@ -149,14 +146,12 @@ function CounterDisplayPage() {
       : formatDisplayCounterName(screen.counterName)
     : serviceLabel || `Quầy ${counterId}`;
 
-  const currentTicketNumber =
-    recalledTicketNumber ??
-    (screen?.calledTicket
-      ? formatTicketCode(
-          screen.calledTicket.sttId,
-          screen.calledTicket.ticketNumber,
-        )
-      : "—");
+  const currentTicketNumber = screen?.calledTicket
+    ? formatTicketCode(
+        screen.calledTicket.sttId,
+        screen.calledTicket.ticketNumber,
+      )
+    : "—";
 
   const waitingNumbers =
     screen?.showWaitlist && Array.isArray(screen.waitingTickets)

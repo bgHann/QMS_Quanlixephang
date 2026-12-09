@@ -1,25 +1,25 @@
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  displayService,
-  formatDisplayCounterName,
-  formatTicketCode,
+import { displayService } from "../../api/services/displayService";
+import type {
+  DisplayConfigInfo,
+  MainDisplayTicketItem,
 } from "../../api/services/displayService";
-import type { DisplayConfigInfo } from "../../api/services/displayService";
+import { subscribeDisplayUpdates } from "../../utils/displaySync";
 import logo from "../../assets/images/LogoTT.png";
 import styles from "./DisplayPage.module.css";
 
-interface DisplayTicket {
-  id: string;
-  counterName: string;
-  ticketNumber: string;
-}
+const CALLING_PER_PAGE = 3;
+const WAITING_PER_PAGE = 3;
+const SINGLE_SECTION_PER_PAGE = 6;
+const AUTO_SWITCH_SECONDS = 15;
 
 function TicketCard({
   ticket,
   waiting = false,
 }: {
-  ticket: DisplayTicket;
+  ticket: MainDisplayTicketItem;
   waiting?: boolean;
 }) {
   return (
@@ -42,15 +42,18 @@ function TicketCard({
 export default function DisplayPage() {
   const [searchParams] = useSearchParams();
   const showWaitlist = searchParams.get("showWaitlist") !== "false";
+  const counterIdParam = searchParams.get("counterId");
 
   const [page, setPage] = useState(1);
-  const [nextPage, setNextPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [autoSwitchSeconds, setAutoSwitchSeconds] = useState(15);
-  const [callingTickets, setCallingTickets] = useState<DisplayTicket[]>([]);
-  const [waitingTickets, setWaitingTickets] = useState<DisplayTicket[]>([]);
+  const [allCallingTickets, setAllCallingTickets] = useState<
+    MainDisplayTicketItem[]
+  >([]);
+  const [allWaitingTickets, setAllWaitingTickets] = useState<
+    MainDisplayTicketItem[]
+  >([]);
   const [config, setConfig] = useState<DisplayConfigInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -63,8 +66,13 @@ export default function DisplayPage() {
     };
 
     void loadConfig();
+    const configTimer = window.setInterval(() => {
+      void loadConfig();
+    }, 30000);
+
     return () => {
       active = false;
+      window.clearInterval(configTimer);
     };
   }, []);
 
@@ -73,53 +81,20 @@ export default function DisplayPage() {
 
     const fetchBoard = async () => {
       try {
-        const data = await displayService.getMainDisplayPage(
-          page,
+        const board = await displayService.getMainDisplayBoard({
+          counterId: counterIdParam,
           showWaitlist,
-        );
+        });
         if (!active) return;
 
-        const calling: DisplayTicket[] = [];
-        const waiting: DisplayTicket[] = [];
-
-        for (const row of data.rows) {
-          const counterLabel = formatDisplayCounterName(row.counterName);
-
-          if (row.calledSttId || row.calledTicketNumber !== null) {
-            calling.push({
-              id: `call-${row.counterId}`,
-              counterName: counterLabel,
-              ticketNumber: formatTicketCode(
-                row.calledSttId,
-                row.calledTicketNumber,
-              ),
-            });
-          }
-
-          if (
-            data.showWaitlist &&
-            (row.waitingSttId || row.waitingTicketNumber !== null)
-          ) {
-            waiting.push({
-              id: `wait-${row.counterId}`,
-              counterName: counterLabel,
-              ticketNumber: formatTicketCode(
-                row.waitingSttId,
-                row.waitingTicketNumber,
-              ),
-            });
-          }
-        }
-
-        setCallingTickets(calling);
-        setWaitingTickets(waiting);
-        setTotalPages(Math.max(1, data.totalPages || 1));
-        setNextPage(data.nextPage || 1);
-        setAutoSwitchSeconds(
-          data.autoSwitchSeconds > 0 ? data.autoSwitchSeconds : 15,
-        );
+        setAllCallingTickets(board.callingTickets);
+        setAllWaitingTickets(board.waitingTickets);
+        setErrorMessage(null);
       } catch (error) {
         console.error("Không thể tải dữ liệu màn hình hiển thị:", error);
+        if (active) {
+          setErrorMessage("Không thể tải dữ liệu màn hình hiển thị");
+        }
       } finally {
         if (active) {
           setLoading(false);
@@ -132,31 +107,76 @@ export default function DisplayPage() {
       void fetchBoard();
     }, 5000);
 
+    const unsubscribe = subscribeDisplayUpdates((msg) => {
+      if (msg.type === "call" || msg.type === "recall") {
+        setPage(1);
+      }
+      void fetchBoard();
+    });
+
     return () => {
       active = false;
       window.clearInterval(pollTimer);
+      unsubscribe();
     };
-  }, [page, showWaitlist]);
+  }, [counterIdParam, showWaitlist]);
+
+  const callingPageSize = showWaitlist
+    ? CALLING_PER_PAGE
+    : SINGLE_SECTION_PER_PAGE;
+  const waitingPageSize =
+    allCallingTickets.length > 0 ? WAITING_PER_PAGE : SINGLE_SECTION_PER_PAGE;
+
+  const totalPages =
+    allCallingTickets.length > 0
+      ? Math.max(1, Math.ceil(allCallingTickets.length / callingPageSize))
+      : Math.max(1, Math.ceil(allWaitingTickets.length / waitingPageSize));
+
+  const safePage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    if (page > totalPages) {
+      setPage(1);
+    }
+  }, [page, totalPages]);
 
   useEffect(() => {
     if (totalPages <= 1) return;
 
     const switchTimer = window.setTimeout(() => {
-      setPage(nextPage > 0 ? nextPage : 1);
-    }, autoSwitchSeconds * 1000);
+      setPage((prev) => (prev < totalPages ? prev + 1 : 1));
+    }, AUTO_SWITCH_SECONDS * 1000);
 
     return () => {
       window.clearTimeout(switchTimer);
     };
-  }, [totalPages, nextPage, autoSwitchSeconds, page]);
+  }, [totalPages, safePage]);
 
-  const pageStyle = config?.backgroundImageUrl
-    ? {
-        backgroundImage: `url("${config.backgroundImageUrl}")`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }
-    : undefined;
+  const callingStart = (safePage - 1) * callingPageSize;
+  const callingTickets = allCallingTickets.slice(
+    callingStart,
+    callingStart + callingPageSize,
+  );
+
+  const waitingStart = (safePage - 1) * waitingPageSize;
+  const waitingTickets = showWaitlist
+    ? allWaitingTickets.slice(waitingStart, waitingStart + waitingPageSize)
+    : [];
+
+  const pageStyle: CSSProperties = {
+    ...(config?.backgroundImageUrl
+      ? {
+          backgroundImage: `url("${config.backgroundImageUrl}")`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }
+      : {}),
+    ...(config?.toneColorHex
+      ? ({ "--theme-color": config.toneColorHex } as CSSProperties)
+      : {}),
+  };
+
+  const hasTickets = callingTickets.length > 0 || waitingTickets.length > 0;
 
   return (
     <div className={styles.displayPage} style={pageStyle}>
@@ -177,13 +197,15 @@ export default function DisplayPage() {
         </div>
 
         {/* Danh sách số thứ tự */}
-        {loading &&
-        callingTickets.length === 0 &&
-        waitingTickets.length === 0 ? (
+        {loading && !hasTickets ? (
           <div style={{ textAlign: "center", padding: "32px 0", color: "#6b7280" }}>
             Đang tải dữ liệu hiển thị...
           </div>
-        ) : callingTickets.length === 0 && waitingTickets.length === 0 ? (
+        ) : errorMessage && !hasTickets ? (
+          <div style={{ textAlign: "center", padding: "32px 0", color: "#dc2626" }}>
+            {errorMessage}
+          </div>
+        ) : !hasTickets ? (
           <div style={{ textAlign: "center", padding: "32px 0", color: "#6b7280" }}>
             Hiện chưa có số thứ tự đang phục vụ
           </div>

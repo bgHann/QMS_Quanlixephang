@@ -16,18 +16,14 @@ import {
 } from "../../constants/enums";
 import { CallingTicket, HandlingHistory } from "../../types/counter";
 import { playAudioSequence } from "../../utils/playAudioSequence";
+import {
+  notifyDisplayCall,
+  notifyDisplayFinish,
+  notifyDisplayRecall,
+} from "../../utils/displaySync";
 import styles from "./CallPanel.module.css";
 
 const MAX_BATCH = 6; // SRS OPR-03: tối đa 6 số một lần
-const notifyDisplay = (counterId: string, ticketNumber: string) => {
-  try {
-    const channel = new BroadcastChannel("qms-display");
-    channel.postMessage({ type: "recall", counterId, ticketNumber });
-    channel.close();
-  } catch {
-    // trình duyệt không hỗ trợ thì bỏ qua
-  }
-};
 
 interface Props {
   counterId: string;
@@ -99,6 +95,7 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
       setCalling(next); // bỏ các số đã xử lý ở lượt trước
       setMode(count === 1 ? "single" : "multi");
       setChecked(next.map((t) => t.id));
+      notifyDisplayCall(counterId, next);
       void speak(next);
       onChanged();
     } catch {
@@ -119,6 +116,7 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
         list.map((c) => (ids.includes(c.id) ? { ...c, callState: result } : c)),
       );
       setChecked([]);
+      notifyDisplayFinish(counterId, checkedTickets);
       await reloadHistory();
       onChanged();
     } catch {
@@ -134,7 +132,7 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
     message.success(
       `Đang gọi lại số ${checkedTickets.map((t) => t.number).join(", ")}`,
     );
-    checkedTickets.forEach((ticket) => notifyDisplay(counterId, ticket.number));
+    notifyDisplayRecall(counterId, checkedTickets);
     void speak(checkedTickets);
   };
 
@@ -160,7 +158,7 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
       setCalling([recalledTicket]);
       setMode("single");
       setChecked([recalledTicket.id]);
-      notifyDisplay(counterId, recalledTicket.number);
+      notifyDisplayRecall(counterId, [recalledTicket]);
       void speak([recalledTicket]);
       onChanged();
       message.success(`Đang gọi lại số ${recalledTicket.number}`);
