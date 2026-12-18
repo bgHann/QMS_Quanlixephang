@@ -208,6 +208,7 @@ const prioritizeCallingTickets = (
   const live = getCounterLiveCall(counterId);
   const prioritized: DisplayTicketItem[] = [];
   const seenCodes = new Set<string>();
+  const liveIsFresh = live ? isLiveCallFreshForFallback(live) : false;
 
   const pushUnique = (item: DisplayTicketItem) => {
     const code = formatTicketCode(item.sttId, item.ticketNumber);
@@ -216,8 +217,7 @@ const prioritizeCallingTickets = (
     prioritized.push(item);
   };
 
-  if (live) {
-    const allowFallback = isLiveCallFreshForFallback(live);
+  if (live && liveIsFresh) {
     for (const liveTicket of live.tickets) {
       const matched = latestFirst.find((t) => matchesLiveTicket(t, liveTicket));
       if (matched) {
@@ -229,7 +229,7 @@ const prioritizeCallingTickets = (
             ? { ...matched, sttId: liveTicket.number }
             : matched,
         );
-      } else if (allowFallback) {
+      } else {
         const numeric = Number(liveTicket.number);
         pushUnique({
           sttId: liveTicket.number,
@@ -239,7 +239,7 @@ const prioritizeCallingTickets = (
     }
   }
 
-  if (live?.type === "finish") {
+  if (live && liveIsFresh) {
     return prioritized;
   }
 

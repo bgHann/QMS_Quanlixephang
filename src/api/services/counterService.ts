@@ -1,4 +1,5 @@
 import axios from 'axios';
+import dayjs from 'dayjs';
 import type {
     Counter,
     CounterSummary,
@@ -82,6 +83,11 @@ interface CalledTicketDto {
     status?: string | null;
 }
 
+export interface SelectedCallResult {
+    called: QueueTicket[];
+    failed: Array<{ sttId: string; message: string }>;
+}
+
 // ===== Hàm đổi dữ liệu BE sang kiểu của FE =====
 const toCounter = (dto: CounterDto): CounterSummary => ({
     id: String(dto.id),
@@ -134,19 +140,39 @@ const toCalledList = (data: unknown): QueueTicket[] => {
     return [];
 };
 
-// Ưu tiên số người dùng đang chọn (nếu có và đang Waiting), nếu không thì lấy số chờ cũ nhất
+// Ưu tiên số được chọn; nếu không, lấy số chờ cũ nhất trong ngày hiện tại.
 async function pickStartSttId(counterId: string, preferredSttId?: string): Promise<string> {
+    const today = dayjs();
     const res = await axios.get<PageResult<QueueTicketDto>>(
         `/api/Counters/${counterId}/queue/tickets/filter`,
-        { params: { status: 'WAITING', page: 1, pageSize: 100 } },
+        {
+            params: {
+                status: 'WAITING',
+                ...(preferredSttId
+                    ? {}
+                    : {
+                        startDate: today.startOf('day').toISOString(),
+                        endDate: today.endOf('day').toISOString(),
+                    }),
+                page: 1,
+                pageSize: 100,
+            },
+        },
     );
-    if (res.data.items.length === 0) throw new Error('Không còn số chờ để gọi');
+    if (res.data.items.length === 0) {
+        throw new Error(
+            preferredSttId
+                ? `Số ${preferredSttId} không còn trong hàng chờ`
+                : 'Hôm nay không còn số chờ để gọi',
+        );
+    }
 
     if (preferredSttId) {
         const matched = res.data.items.find(
             (t) => t.id === preferredSttId || t.number === preferredSttId,
         );
         if (matched) return matched.id;
+        throw new Error(`Số ${preferredSttId} không còn trong hàng chờ`);
     }
 
     const oldest = [...res.data.items].sort((a, b) => a.issuedAt.localeCompare(b.issuedAt))[0];
@@ -205,8 +231,12 @@ export const counterService = {
                 {
                     params: {
                         ...params,
-                        // endDate là cuối ngày để lấy trọn ngày được chọn
-                        endDate: params.endDate ? `${params.endDate}T23:59:59` : undefined,
+                        startDate: params.startDate
+                            ? dayjs(params.startDate).startOf('day').toISOString()
+                            : undefined,
+                        endDate: params.endDate
+                            ? dayjs(params.endDate).endOf('day').toISOString()
+                            : undefined,
                     },
                 },
             );
@@ -238,6 +268,34 @@ export const counterService = {
             const tickets = toCalledList(res.data);
             if (tickets.length === 0) throw new Error('BE không trả về số vừa gọi');
             return tickets;
+        });
+    },
+
+    async callSelectedTickets(counterId: string, sttIds: string[]): Promise<SelectedCallResult> {
+        return request(async () => {
+            const result: SelectedCallResult = { called: [], failed: [] };
+            const uniqueIds = Array.from(new Set(sttIds));
+
+            for (const sttId of uniqueIds) {
+                try {
+                    const res = await axios.post(
+                        `/api/Counters/${counterId}/queue/call`,
+                        { sttId, count: 1 },
+                    );
+                    const ticket = toCalledList(res.data)[0];
+                    if (!ticket) {
+                        throw new Error('BE không trả về số vừa gọi');
+                    }
+                    result.called.push({ ...ticket, id: ticket.id || sttId });
+                } catch (error) {
+                    result.failed.push({
+                        sttId,
+                        message: getErrorMessage(error),
+                    });
+                }
+            }
+
+            return result;
         });
     },
 

@@ -13,7 +13,7 @@ export default function CounterWorkPage() {
     const [counter, setCounter] = useState<CounterSummary | null>(null);
     const [stats, setStats] = useState<QueueStats | null>(null);
     const [refreshKey, setRefreshKey] = useState(0);
-    const [selectedSttId, setSelectedSttId] = useState<string | undefined>(); // vé chọn trong bảng
+    const [selectedSttIds, setSelectedSttIds] = useState<string[]>([]);
 
     // Tự làm mới danh sách chờ mỗi 5 giây để thấy số mới từ Kiosk
     useEffect(() => {
@@ -50,16 +50,16 @@ export default function CounterWorkPage() {
                     serviceName={counter?.services[0] ?? ''}
                     stats={stats}
                     refreshKey={refreshKey}
-                    selectedId={selectedSttId}
-                    onSelect={setSelectedSttId}
+                    selectedIds={selectedSttIds}
+                    onSelect={setSelectedSttIds}
                 />
 
                 <CallPanel
                     counterId={counterId}
                     waiting={stats?.waiting ?? 0}
-                    selectedSttId={selectedSttId}
+                    selectedSttIds={selectedSttIds}
                     onChanged={() => {
-                        setSelectedSttId(undefined); // gọi xong thì bỏ chọn
+                        setSelectedSttIds([]);
                         setRefreshKey((k) => k + 1);
                     }}
                 />

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
 import { kioskService } from '../../../api/services/kioskService';
+import { displayService } from '../../../api/services/displayService';
+import type { DisplayConfigInfo } from '../../../api/services/displayService';
 import RatingModal from '../../../components/kiosk/RatingModal';
 import ServiceCard from '../../../components/kiosk/ServiceCard';
 import TicketPopup from '../../../components/kiosk/TicketPopup';
@@ -10,7 +13,6 @@ import type { KioskService, KioskTicket } from '../../../types/kiosk';
 import styles from './KioskHomePage.module.css';
 
 const PAGE_SIZE = 6;
-// TODO: lấy từ cấu hình hiển thị (GET display config) khi cần
 const UNIT_NAME = 'ỦY BAN NHÂN DÂN THÀNH PHỐ HỒ CHÍ MINH';
 const BANNER_TEXT = 'Câu biểu ngữ ở đây';
 
@@ -23,6 +25,28 @@ export default function KioskHomePage() {
     const [ticket, setTicket] = useState<KioskTicket | null>(null);
     const [ratingOpen, setRatingOpen] = useState(false);
     const [error, setError] = useState('');
+    const [displayConfig, setDisplayConfig] = useState<DisplayConfigInfo | null>(null);
+
+    useEffect(() => {
+        let active = true;
+
+        const loadDisplayConfig = async () => {
+            const config = await displayService.getDisplayConfig();
+            if (active && config) {
+                setDisplayConfig(config);
+            }
+        };
+
+        void loadDisplayConfig();
+        const timer = window.setInterval(() => {
+            void loadDisplayConfig();
+        }, 30000);
+
+        return () => {
+            active = false;
+            window.clearInterval(timer);
+        };
+    }, []);
 
     useEffect(() => {
         let deviceId = '';
@@ -44,6 +68,16 @@ export default function KioskHomePage() {
 
     const pageCount = Math.max(1, Math.ceil(services.length / PAGE_SIZE));
     const visible = services.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+    const pageStyle: CSSProperties = {
+        '--theme-color': displayConfig?.toneColorHex || '#1890ff',
+        ...(displayConfig?.backgroundImageUrl
+            ? {
+                backgroundImage: `url("${displayConfig.backgroundImageUrl}")`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+            }
+            : {}),
+    } as CSSProperties;
 
     const handleSelect = async (service: KioskService) => {
         if (issuingId !== null) return;
@@ -78,14 +112,18 @@ export default function KioskHomePage() {
     );
 
     return (
-        <div className={styles.page}>
+        <div className={styles.page} style={pageStyle}>
             <div className={styles.card}>
                 {renderArrows('left')}
                 {renderArrows('right')}
 
                 <div className={styles.header}>
-                    <span className={styles.logo}>QMS</span>
-                    <div className={styles.unit}>{UNIT_NAME}</div>
+                    {displayConfig?.logoUrl ? (
+                        <img className={styles.logo} src={displayConfig.logoUrl} alt="Logo đơn vị" />
+                    ) : (
+                        <span className={styles.logoFallback}>QMS</span>
+                    )}
+                    <div className={styles.unit}>{displayConfig?.unitName || UNIT_NAME}</div>
                 </div>
 
                 <div className={styles.titleRow}>
@@ -112,7 +150,7 @@ export default function KioskHomePage() {
                     ))}
                 </div>
 
-                <div className={styles.banner}>{BANNER_TEXT}</div>
+                <div className={styles.banner}>{displayConfig?.bannerText || BANNER_TEXT}</div>
                 <div className={styles.footer}>Powered by Alta Software</div>
             </div>
 

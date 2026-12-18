@@ -29,11 +29,11 @@ interface Props {
   counterId: string;
   waiting: number;
   counterName?: string;
-  selectedSttId?: string;
+  selectedSttIds: string[];
   onChanged: () => void;
 }
 
-export default function CallPanel({ counterId, waiting, selectedSttId, onChanged }: Props) {
+export default function CallPanel({ counterId, waiting, selectedSttIds, onChanged }: Props) {
   const navigate = useNavigate();
 
   const [now, setNow] = useState(dayjs());
@@ -84,22 +84,49 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
       message.info("Vui lòng xử lý xong các số đang gọi");
       return;
     }
+    if (count === 1 && selectedSttIds.length > 1) {
+      message.info("Bạn đã chọn nhiều phiếu. Hãy dùng nút Gọi nhiều số");
+      return;
+    }
+
     setBusy(true);
     try {
-      const picked = await counterService.callBatch(counterId, count, selectedSttId);
-      if (picked.length === 0) message.info("Hiện không còn số đang chờ");
+      const selectedForCall =
+        count === 1 ? selectedSttIds.slice(0, 1) : selectedSttIds;
+      const selectedResult = selectedForCall.length
+        ? await counterService.callSelectedTickets(counterId, selectedForCall)
+        : null;
+      const picked = selectedResult
+        ? selectedResult.called
+        : await counterService.callBatch(counterId, count);
+      if (picked.length === 0) {
+        if (selectedResult?.failed.length) {
+          message.error(selectedResult.failed[0].message);
+        } else {
+          message.info("Hiện không còn số đang chờ");
+        }
+        return;
+      }
+
       const next: CallingTicket[] = picked.map((t) => ({
         ...t,
         callState: "PROCESSING",
       }));
       setCalling(next); // bỏ các số đã xử lý ở lượt trước
-      setMode(count === 1 ? "single" : "multi");
+      setMode(next.length === 1 ? "single" : "multi");
       setChecked(next.map((t) => t.id));
       notifyDisplayCall(counterId, next);
       void speak(next);
       onChanged();
-    } catch {
-      message.error("Gọi số thất bại, vui lòng thử lại");
+      if (selectedResult?.failed.length) {
+        message.warning(
+          `Đã gọi ${picked.length} số; ${selectedResult.failed.length} số không gọi được`,
+        );
+      }
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : "Gọi số thất bại, vui lòng thử lại",
+      );
     } finally {
       setBusy(false);
     }
@@ -233,7 +260,9 @@ export default function CallPanel({ counterId, waiting, selectedSttId, onChanged
           onClick={() => handleCall(batchSize)}
         >
           Gọi nhiều số
-          <span className={styles.multiCount}>{batchSize}</span>
+          <span className={styles.multiCount}>
+            {selectedSttIds.length || batchSize}
+          </span>
           <Popover content={batchEditor} trigger="click" placement="bottom">
             <EditOutlined onClick={(e) => e.stopPropagation()} />
           </Popover>

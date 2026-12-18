@@ -18,11 +18,11 @@ interface Props {
     serviceName: string;
     stats: QueueStats | null;
     refreshKey: number;
-    selectedId?: string; // vé đang chọn (do trang cha giữ)
-    onSelect: (id: string | undefined) => void;
+    selectedIds: string[]; // các vé đang chọn (do trang cha giữ)
+    onSelect: (ids: string[]) => void;
 }
 
-export default function QueuePanel({ counterId, serviceName, stats, refreshKey, selectedId, onSelect }: Props) {
+export default function QueuePanel({ counterId, serviceName, stats, refreshKey, selectedIds, onSelect }: Props) {
     const [keyword, setKeyword] = useState('');
     const [debounced, setDebounced] = useState('');
     const [status, setStatus] = useState<QueueStatus | undefined>();
@@ -169,11 +169,11 @@ export default function QueuePanel({ counterId, serviceName, stats, refreshKey, 
                     dataSource={items}
                     loading={loading}
                     pagination={false}
-                    onRow={(record) => ({ onClick: () => onSelect(record.id) })}
                     rowSelection={{
-                        type: 'radio',
-                        selectedRowKeys: selectedId ? [selectedId] : [],
-                        onChange: (keys) => onSelect(keys[0] as string | undefined),
+                        type: 'checkbox',
+                        preserveSelectedRowKeys: true,
+                        selectedRowKeys: selectedIds,
+                        onChange: (keys) => onSelect(keys.map(String)),
                     }}
                 />
             </div>
