@@ -6,7 +6,7 @@ import styles from './CounterSelectPage.module.css';
 import CounterCard from '../../components/counters/CounterCard';
 import PaginationBar from '../../components/common/PaginationBar';
 import { counterService } from '../../api/services/counterService';
-import { MOCK_SERVICE_NAMES } from '../../mock/counters.mock';
+import { serviceService } from '../../api/services/serviceService';
 import { buildCounterWorkPath } from '../../constants/routes';
 import { CounterSummary, CounterUseFilter } from '../../types/counter';
 
@@ -24,8 +24,45 @@ export default function CounterSelectPage() {
     const [items, setItems] = useState<CounterSummary[]>([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(false);
+    const [serviceNames, setServiceNames] = useState<string[]>([]);
+    const [servicesLoading, setServicesLoading] = useState(false);
 
     const reqId = useRef(0);
+
+    useEffect(() => {
+        let active = true;
+        setServicesLoading(true);
+        serviceService
+            .getActiveApiServices()
+            .then((services) => {
+                if (!active) return;
+                setServiceNames(
+                    services
+                        .map((service) => service.serviceName)
+                        .filter(
+                            (name, index, names) =>
+                                Boolean(name) && names.indexOf(name) === index,
+                        )
+                        .sort((a, b) => a.localeCompare(b, 'vi')),
+                );
+            })
+            .catch((error: unknown) => {
+                if (!active) return;
+                console.error('Lỗi tải danh sách dịch vụ:', error);
+                message.error(
+                    error instanceof Error
+                        ? error.message
+                        : 'Không tải được danh sách dịch vụ',
+                );
+            })
+            .finally(() => {
+                if (active) setServicesLoading(false);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, []);
 
     // Gõ tìm kiếm: chờ 400ms rồi mới lọc, và về trang 1
     useEffect(() => {
@@ -83,7 +120,8 @@ export default function CounterSelectPage() {
                         placeholder="Tất cả"
                         allowClear
                         value={serviceName}
-                        options={MOCK_SERVICE_NAMES.map((s) => ({ label: s, value: s }))}
+                        loading={servicesLoading}
+                        options={serviceNames.map((name) => ({ label: name, value: name }))}
                         onChange={(v) => {
                             setServiceName(v);
                             setPage(1);

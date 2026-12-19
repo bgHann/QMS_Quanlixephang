@@ -34,6 +34,7 @@ export default function RatingModal({ open, onClose }: Props) {
     const [comment, setComment] = useState('');
     const [secondsLeft, setSecondsLeft] = useState(AUTO_CLOSE_SECONDS);
     const [submitting, setSubmitting] = useState(false);
+    const [loadingCounters, setLoadingCounters] = useState(false);
     const [error, setError] = useState('');
 
     useEffect(() => {
@@ -43,7 +44,17 @@ export default function RatingModal({ open, onClose }: Props) {
         setScores({});
         setComment('');
         setError('');
-        kioskService.getCounterOptions().then(setCounters);
+        setLoadingCounters(true);
+        kioskService.getCounterOptions()
+            .then(setCounters)
+            .catch((loadError: unknown) => {
+                setError(
+                    loadError instanceof Error
+                        ? loadError.message
+                        : 'Không thể tải danh sách quầy',
+                );
+            })
+            .finally(() => setLoadingCounters(false));
 
         let left = AUTO_CLOSE_SECONDS;
         setSecondsLeft(left);
@@ -68,8 +79,12 @@ export default function RatingModal({ open, onClose }: Props) {
         try {
             await kioskService.submitRating({ ticketNumber: ticketNumber.trim(), counterId, scores, comment });
             onClose();
-        } catch {
-            setError('Gửi đánh giá không thành công, vui lòng thử lại');
+        } catch (submitError: unknown) {
+            setError(
+                submitError instanceof Error
+                    ? submitError.message
+                    : 'Gửi đánh giá không thành công, vui lòng thử lại',
+            );
         } finally {
             setSubmitting(false);
         }
@@ -116,6 +131,7 @@ export default function RatingModal({ open, onClose }: Props) {
                         placeholder="Chọn quầy"
                         value={counterId}
                         options={counters}
+                        loading={loadingCounters}
                         onChange={setCounterId}
                     />
                     <label className={styles.label}>Ý kiến khác</label>

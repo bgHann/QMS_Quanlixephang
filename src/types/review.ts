@@ -1,18 +1,4 @@
 
-export type ReviewStatus = "Đã đánh giá" | "Chưa đánh giá";
-
-export type TemplateStatus = "Đang sử dụng" | "Ngừng sử dụng";
-
-export interface Review {
-  id: number;
-  code: string;
-  counter: string;
-  reviewTime: string;
-  content: string;
-  status: ReviewStatus;
-  rating: number;
-}
-
 export interface QuestionOption {
   id: number;
   value: string;
@@ -25,6 +11,20 @@ export interface ReviewQuestion {
   options: QuestionOption[];
   required: boolean;
   allowOther: boolean;
+}
+
+export type ReviewStatus = "Đã đánh giá" | "Chưa đánh giá";
+
+export type TemplateStatus = "Đang sử dụng" | "Ngừng sử dụng";
+
+export interface Review {
+  id: number;
+  code: string;
+  counter: string;
+  reviewTime: string;
+  content: string;
+  status: ReviewStatus;
+  rating: number;
 }
 
 export interface ReviewTemplate {

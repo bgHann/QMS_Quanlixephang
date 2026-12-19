@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Table,
   Input,
@@ -31,14 +31,13 @@ import type { UploadProps } from "antd";
 
 import { reviewService } from "../../api/services/reviewService";
 import type {
-  ApiCounterItem,
+  ApiReviewTemplate,
+  ApiReviewTemplateDetail,
   DisplayConfig,
+  SaveReviewTemplateRequest,
 } from "../../api/services/reviewService";
 
-import type {
-  ReviewTemplate as ReviewTemplateData,
-  ReviewQuestion,
-} from "../../types/review";
+import type { ReviewQuestion } from "../../types/review";
 
 import styles from "./ReviewTemplate.module.css";
 
@@ -60,23 +59,32 @@ interface TemplateItem {
   name: string;
   content: string;
   questions: string;
-  counter: string;
-  questionList?: ReviewQuestion[];
+  questionCount: number;
 }
+
+const mapTemplate = (item: ApiReviewTemplate): TemplateItem => ({
+  key: item.id,
+  code: item.code,
+  name: item.name,
+  content: item.content || "-",
+  questions: item.questionCount
+    ? `${item.questionCount} câu hỏi`
+    : "-",
+  questionCount: item.questionCount,
+});
 
 const ReviewTemplate = () => {
   const [data, setData] = useState<TemplateItem[]>([]);
-  const [counters, setCounters] = useState<ApiCounterItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [savingSetting, setSavingSetting] = useState(false);
 
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [searchText, setSearchText] = useState("");
-  const [counter, setCounter] = useState("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
   const [editorOpen, setEditorOpen] = useState(false);
+  const [loadingEditor, setLoadingEditor] = useState(false);
   const [editingItem, setEditingItem] = useState<TemplateItem | null>(null);
   const [templateCode, setTemplateCode] = useState("");
   const [templateName, setTemplateName] = useState("");
@@ -84,8 +92,6 @@ const ReviewTemplate = () => {
   const [questions, setQuestions] = useState<ReviewQuestion[]>([]);
 
   const [settingOpen, setSettingOpen] = useState(false);
-  const [allowRepeat, setAllowRepeat] = useState(false);
-  const [reviewStatus, setReviewStatus] = useState("all");
 
   const [displayConfig, setDisplayConfig] =
     useState<DisplayConfig | null>(null);
@@ -96,58 +102,31 @@ const ReviewTemplate = () => {
   const [deleting, setDeleting] = useState(false);
 
   // =====================================
-  // CHUYỂN ĐỔI DỮ LIỆU
-  // =====================================
-
-  const mapTemplate = (item: ReviewTemplateData): TemplateItem => ({
-    key: item.id,
-    code: item.code,
-    name: item.name,
-    content: item.content || "-",
-    questions: item.questionCount
-      ? `${item.questionCount} câu hỏi`
-      : "-",
-    counter: item.counter,
-    questionList: item.questionList || [],
-  });
-
-  // =====================================
   // TẢI DANH SÁCH MẪU ĐÁNH GIÁ
   // =====================================
 
-  const loadTemplates = () => {
+  const loadTemplates = useCallback(async () => {
+    setLoading(true);
     try {
-      const result = reviewService.getTemplates();
+      const result = await reviewService.getTemplates();
       setData(result.map(mapTemplate));
     } catch (error) {
       console.error("Lỗi tải mẫu đánh giá:", error);
-      message.error("Không thể tải danh sách mẫu đánh giá");
-    }
-  };
-
-  // =====================================
-  // TẢI DANH SÁCH QUẦY TỪ API
-  // =====================================
-
-  const loadCounters = async () => {
-    setLoading(true);
-
-    try {
-      const result = await reviewService.getApiCounters();
-      setCounters(result);
-    } catch (error) {
-      console.error("Lỗi tải danh sách quầy:", error);
-      message.error("Không thể tải danh sách quầy từ máy chủ");
+      message.error(
+        error instanceof Error
+          ? error.message
+          : "Không thể tải danh sách mẫu đánh giá",
+      );
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   // =====================================
   // TẢI CẤU HÌNH HIỂN THỊ
   // =====================================
 
-  const loadDisplayConfig = async () => {
+  const loadDisplayConfig = useCallback(async () => {
     try {
       const result = await reviewService.getDisplayConfig();
 
@@ -162,38 +141,28 @@ const ReviewTemplate = () => {
       console.error("Lỗi tải cấu hình hiển thị:", error);
       message.error("Không thể tải cấu hình đánh giá");
     }
-  };
-
-  useEffect(() => {
-    loadTemplates();
-    loadCounters();
-    loadDisplayConfig();
   }, []);
 
-  // =====================================
-  // TÌM KIẾM VÀ LỌC
-  // =====================================
+  useEffect(() => {
+    void loadTemplates();
+  }, [loadTemplates]);
 
   const filteredData = data.filter((item) => {
     const keyword = searchText.trim().toLowerCase();
-
-    const matchSearch =
+    return (
       item.code.toLowerCase().includes(keyword) ||
       item.name.toLowerCase().includes(keyword) ||
-      item.content.toLowerCase().includes(keyword);
-
-    const matchCounter =
-      counter === "all" ||
-      item.counter === counter ||
-      item.counter === "Tất cả quầy";
-
-    return matchSearch && matchCounter;
+      item.content.toLowerCase().includes(keyword)
+    );
   });
-
   const pageData = filteredData.slice(
     (page - 1) * pageSize,
     page * pageSize,
   );
+
+  useEffect(() => {
+    void loadDisplayConfig();
+  }, [loadDisplayConfig]);
 
   // =====================================
   // MỞ FORM THÊM MẪU
@@ -212,19 +181,41 @@ const ReviewTemplate = () => {
   // MỞ FORM CHỈNH SỬA
   // =====================================
 
-  const openEditEditor = (record: TemplateItem) => {
-    setEditingItem(record);
-    setTemplateCode(record.code);
-    setTemplateName(record.name);
-    setTemplateContent(record.content === "-" ? "" : record.content);
+  const mapQuestion = (
+    question: ApiReviewTemplateDetail["questions"][number],
+    index: number,
+  ): ReviewQuestion => ({
+    id: question.id ?? Date.now() + index,
+    title: question.title,
+    type: question.type.toLowerCase() === "text" ? "text" : "choice",
+    options: (question.options ?? []).map((option, optionIndex) => ({
+      id: option.id ?? Date.now() + index * 100 + optionIndex,
+      value: option.value,
+    })),
+    required: question.required ?? false,
+    allowOther: question.allowOther ?? false,
+  });
 
-    setQuestions(
-      record.questionList?.length
-        ? record.questionList
-        : [createQuestion(), createQuestion()],
-    );
-
-    setEditorOpen(true);
+  const openEditEditor = async (record: TemplateItem) => {
+    setLoadingEditor(true);
+    try {
+      const detail = await reviewService.getTemplateById(record.key);
+      setEditingItem(record);
+      setTemplateCode(detail.code);
+      setTemplateName(detail.name);
+      setTemplateContent(detail.content || "");
+      setQuestions(detail.questions.map(mapQuestion));
+      setEditorOpen(true);
+    } catch (error) {
+      console.error("Lỗi tải chi tiết mẫu đánh giá:", error);
+      message.error(
+        error instanceof Error
+          ? error.message
+          : "Không thể tải chi tiết mẫu đánh giá",
+      );
+    } finally {
+      setLoadingEditor(false);
+    }
   };
 
   const closeEditor = () => {
@@ -330,7 +321,7 @@ const ReviewTemplate = () => {
   // LƯU MẪU ĐÁNH GIÁ
   // =====================================
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!templateCode.trim()) {
       message.warning("Vui lòng nhập mã đánh giá");
       return;
@@ -367,72 +358,46 @@ const ReviewTemplate = () => {
       return;
     }
 
-    const templateData = {
+    const templateData: SaveReviewTemplateRequest = {
       code: templateCode.trim(),
       name: templateName.trim(),
       content: templateContent.trim(),
-      questionCount: questions.length,
-      counter: editingItem?.counter || "Tất cả quầy",
-      status: "Đang sử dụng" as const,
-      createdAt: editingItem
-        ? reviewService.getTemplateById(editingItem.key)?.createdAt ||
-          new Date().toLocaleDateString("vi-VN")
-        : new Date().toLocaleDateString("vi-VN"),
-      questionList: questions,
+      questions: questions.map((question) => ({
+        title: question.title.trim(),
+        type: question.type,
+        required: question.required,
+        allowOther: question.allowOther,
+        options:
+          question.type === "choice"
+            ? question.options.map((option) => ({
+                value: option.value.trim(),
+              }))
+            : [],
+      })),
     };
 
     try {
       if (editingItem) {
-        reviewService.updateTemplate(editingItem.key, templateData);
-        message.success("Cập nhật mẫu đánh giá thành công");
+        await reviewService.updateTemplate(editingItem.key, templateData);
       } else {
-        reviewService.addTemplate(templateData);
-        message.success("Thêm mẫu đánh giá thành công");
+        await reviewService.addTemplate(templateData);
       }
 
-      loadTemplates();
+      message.success(
+        editingItem
+          ? "Cập nhật mẫu đánh giá thành công"
+          : "Thêm mẫu đánh giá thành công",
+      );
       closeEditor();
+      await loadTemplates();
     } catch (error) {
       console.error("Lỗi lưu mẫu đánh giá:", error);
-      message.error("Không thể lưu mẫu đánh giá");
+      message.error(
+        error instanceof Error
+          ? error.message
+          : "Không thể lưu mẫu đánh giá",
+      );
     }
-  };
-
-  // =====================================
-  // XÓA MỘT MẪU
-  // =====================================
-
-  const handleDelete = (record: TemplateItem) => {
-    Modal.confirm({
-      title: "Xóa mẫu đánh giá",
-      content: `Bạn có chắc chắn muốn xóa mẫu "${record.name}" không?`,
-      okText: "Xóa",
-      cancelText: "Hủy",
-      okButtonProps: { danger: true },
-      centered: true,
-      onOk: () => {
-        try {
-          const deletedCount = reviewService.deleteManyTemplates([
-            record.key,
-          ]);
-
-          if (deletedCount === 0) {
-            message.warning("Không tìm thấy mẫu đánh giá cần xóa");
-            return;
-          }
-
-          setSelectedRowKeys((prev) =>
-            prev.filter((key) => Number(key) !== record.key),
-          );
-
-          loadTemplates();
-          message.success("Đã xóa mẫu đánh giá");
-        } catch (error) {
-          console.error("Lỗi xóa mẫu:", error);
-          message.error("Không thể xóa mẫu đánh giá");
-        }
-      },
-    });
   };
 
   // =====================================
@@ -456,7 +421,7 @@ const ReviewTemplate = () => {
   // XÁC NHẬN XÓA NHIỀU MẪU
   // =====================================
 
-  const confirmDeleteSelected = () => {
+  const confirmDeleteSelected = async () => {
     const selectedIds = selectedRowKeys
       .map((key) => Number(key))
       .filter((id) => Number.isFinite(id));
@@ -470,29 +435,26 @@ const ReviewTemplate = () => {
     setDeleting(true);
 
     try {
-      const deletedCount = reviewService.deleteManyTemplates(selectedIds);
-
-      if (deletedCount === 0) {
-        message.warning("Không tìm thấy mẫu đánh giá cần xóa");
-        return;
-      }
-
-      const remainingTemplates = reviewService.getTemplates();
-
-      setData(remainingTemplates.map(mapTemplate));
+      await reviewService.deleteManyTemplates(selectedIds);
       setSelectedRowKeys([]);
       setDeleteConfirmOpen(false);
-
-      setPage((currentPage) => {
-        const remainingCount = remainingTemplates.length;
-        const lastPage = Math.max(1, Math.ceil(remainingCount / pageSize));
-        return Math.min(currentPage, lastPage);
-      });
-
-      message.success(`Đã xóa ${deletedCount} mẫu đánh giá`);
+      if (
+        pageData.length > 0 &&
+        selectedIds.length >= pageData.length &&
+        page > 1
+      ) {
+        setPage((current) => current - 1);
+      } else {
+        await loadTemplates();
+      }
+      message.success(`Đã xóa ${selectedIds.length} mẫu đánh giá`);
     } catch (error) {
       console.error("Lỗi xóa mẫu đánh giá:", error);
-      message.error("Không thể xóa các mẫu đánh giá");
+      message.error(
+        error instanceof Error
+          ? error.message
+          : "Không thể xóa các mẫu đánh giá",
+      );
     } finally {
       setDeleting(false);
     }
@@ -546,7 +508,9 @@ const ReviewTemplate = () => {
       render: (_, record) => (
         <div className={styles.actions}>
           <Tooltip title="Chỉnh sửa">
-            <EditOutlined onClick={() => openEditEditor(record)} />
+            <EditOutlined
+              onClick={() => void openEditEditor(record)}
+            />
           </Tooltip>
         </div>
       ),
@@ -838,25 +802,6 @@ const ReviewTemplate = () => {
             allowClear
           />
         </div>
-
-        <div className={styles.filterItem}>
-          <label>Quầy dịch vụ</label>
-          <Select
-            value={counter}
-            onChange={(value) => {
-              setCounter(value);
-              setPage(1);
-            }}
-            loading={loading}
-            options={[
-              { label: "Tất cả", value: "all" },
-              ...counters.map((item) => ({
-                label: item.name,
-                value: item.name,
-              })),
-            ]}
-          />
-        </div>
       </div>
 
       {/* Bảng danh sách và thanh công cụ */}
@@ -867,7 +812,7 @@ const ReviewTemplate = () => {
               rowKey="key"
               columns={columns}
               dataSource={pageData}
-              loading={loading}
+              loading={loading || loadingEditor}
               rowSelection={rowSelection}
               pagination={false}
               size="middle"
@@ -958,36 +903,6 @@ const ReviewTemplate = () => {
       >
         <div className={styles.settingContent}>
           <h3>Cài đặt đánh giá</h3>
-
-          <div className={styles.settingField}>
-            <label>Cho phép đánh giá lặp lại số thứ tự</label>
-            <Radio.Group
-              value={allowRepeat}
-              onChange={(e) => setAllowRepeat(e.target.value)}
-              className={styles.repeatOptions}
-            >
-              <Radio.Button value={false}>Không cho phép</Radio.Button>
-              <Radio.Button value={true}>Cho phép</Radio.Button>
-            </Radio.Group>
-          </div>
-
-          <p className={styles.settingWarning}>
-            Lưu ý: hành động này sẽ reset sau 24h nhằm tránh việc trùng số khi qua ngày
-          </p>
-
-          <div className={styles.settingField}>
-            <label>Trạng thái về cho phép đánh giá</label>
-            <Select
-              value={reviewStatus}
-              onChange={setReviewStatus}
-              className={styles.statusSelect}
-              options={[
-                { label: "Tất cả", value: "all" },
-                { label: "Cho phép đánh giá", value: "allowed" },
-                { label: "Không cho phép đánh giá", value: "blocked" },
-              ]}
-            />
-          </div>
 
           <div className={styles.settingField}>
             <label>Mẫu đánh giá đang sử dụng</label>

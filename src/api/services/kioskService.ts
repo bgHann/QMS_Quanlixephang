@@ -51,12 +51,6 @@ interface DeviceLoginResult {
     sessionExpiresAt: string;
 }
 
-const MOCK_COUNTERS: KioskCounterOption[] = [
-    { value: 1, label: 'Quầy 1' },
-    { value: 2, label: 'Quầy 2' },
-    { value: 3, label: 'Quầy 3' },
-];
-
 const toKioskService = (d: ServiceKioskDto): KioskService => {
     const last = d.lastSTT ?? d.LastSTT ?? '';
     return {
@@ -142,13 +136,38 @@ export const kioskService = {
         });
     },
 
-    // TODO: BE chưa có API đánh giá, giữ bản giả
     async getCounterOptions(): Promise<KioskCounterOption[]> {
-        await delay(200);
-        return MOCK_COUNTERS;
+        if (!currentKioskDeviceId) {
+            throw new Error('Thiết bị Kiosk chưa được xác định');
+        }
+
+        return request(async () => {
+            const res = await axios.get<KioskCounterOption[]>(
+                `/api/Kiosk/counters/${encodeURIComponent(currentKioskDeviceId)}`,
+            );
+            if (!Array.isArray(res.data)) {
+                throw new Error('Dữ liệu danh sách quầy không hợp lệ.');
+            }
+            return res.data;
+        });
     },
 
-    async submitRating(_body: KioskRatingBody): Promise<void> {
-        await delay(500);
+    async submitRating(body: KioskRatingBody): Promise<void> {
+        if (!currentKioskDeviceId) {
+            throw new Error('Thiết bị Kiosk chưa được xác định');
+        }
+
+        await request(async () => {
+            await axios.post('/api/Kiosk/rating', {
+                deviceId: currentKioskDeviceId,
+                ticketNumber: body.ticketNumber,
+                counterId: body.counterId,
+                processingTime: body.scores.time,
+                staffAttitude: body.scores.attitude,
+                facilities: body.scores.facility,
+                satisfaction: body.scores.satisfaction,
+                comment: body.comment.trim() || null,
+            });
+        });
     },
 };

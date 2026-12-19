@@ -1,17 +1,5 @@
 import axios from "axios";
 
-import type {
-  Review,
-  ReviewFilter,
-  ReviewTemplate,
-  ReviewTemplateFilter,
-} from "../../types/review";
-
-import {
-  mockReviews,
-  mockReviewTemplates,
-} from "../../mock/reviews.mock";
-
 // =====================================
 // API TYPES
 // =====================================
@@ -64,63 +52,83 @@ export interface DisplayColor {
   hex: string;
 }
 
-// =====================================
-// LOCAL STORAGE
-// =====================================
-
-const REVIEW_KEY = "qms_reviews";
-const TEMPLATE_KEY = "qms_review_templates";
-
-function readStorage<T>(key: string, fallback: T): T {
-  try {
-    const value = localStorage.getItem(key);
-
-    // Chỉ khởi tạo dữ liệu mẫu khi key chưa tồn tại.
-    // Nếu key chứa [] thì giữ nguyên danh sách rỗng.
-    if (value === null) {
-      localStorage.setItem(key, JSON.stringify(fallback));
-      return fallback;
-    }
-
-    const parsed = JSON.parse(value);
-
-    if (!Array.isArray(parsed)) {
-      throw new Error(`Dữ liệu Local Storage không hợp lệ: ${key}`);
-    }
-
-    return parsed as T;
-  } catch (error) {
-    console.error(`Lỗi đọc Local Storage (${key}):`, error);
-    throw error;
-  }
+export interface ApiReview {
+  id: number;
+  code: string;
+  counter: string;
+  reviewTime: string;
+  content: string;
+  status: string;
+  rating: string;
 }
 
-function writeStorage<T>(key: string, data: T): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(data));
-
-    // Đọc lại để kiểm tra dữ liệu đã được ghi.
-    const savedValue = localStorage.getItem(key);
-
-    if (savedValue === null) {
-      throw new Error("Không thể xác nhận dữ liệu đã lưu");
-    }
-
-    JSON.parse(savedValue);
-  } catch (error) {
-    console.error(`Lỗi ghi Local Storage (${key}):`, error);
-    throw error;
-  }
+export interface ApiReviewPage {
+  items: ApiReview[];
+  page: number;
+  pageSize: number;
+  total: number;
 }
 
-function normalizeDate(date: string): string {
-  const parts = date.split("/");
+export interface ReviewQuery {
+  page: number;
+  pageSize: number;
+  code?: string;
+  counter?: string;
+  startDate?: string;
+  endDate?: string;
+}
 
-  if (parts.length !== 3) {
-    return "";
-  }
+export interface SubmitReviewRequest {
+  ticketNumber: string;
+  serviceDate: string;
+  counterIds?: number[];
+  ratings: {
+    processingTime: number;
+    staffAttitude: number;
+    facilities: number;
+    satisfaction: number;
+  };
+}
 
-  return `${parts[2]}-${parts[1]}-${parts[0]}`;
+export interface ApiReviewTemplateQuestion {
+  id?: number;
+  title: string;
+  type: string;
+  required?: boolean;
+  allowOther?: boolean;
+  options?: Array<{ id?: number; value: string }>;
+}
+
+export interface ApiReviewTemplate {
+  id: number;
+  code: string;
+  name: string;
+  content: string;
+  questionCount: number;
+  status: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface ApiReviewTemplateDetail {
+  id: number;
+  code: string;
+  name: string;
+  content: string;
+  questions: ApiReviewTemplateQuestion[];
+}
+
+export interface SaveReviewTemplateRequest {
+  code: string;
+  name: string;
+  content: string;
+  questions: Array<{
+    title: string;
+    type: string;
+    required: boolean;
+    allowOther: boolean;
+    options: Array<{ value: string }>;
+  }>;
 }
 
 // =====================================
@@ -211,245 +219,61 @@ export const reviewService = {
     await axios.put("/api/configs/display", formData);
   },
 
-  // =====================================
-  // DANH SÁCH ĐÁNH GIÁ (LOCAL STORAGE)
-  // =====================================
+  async getReviewPage(params: ReviewQuery): Promise<ApiReviewPage> {
+    const { data } = await axios.get<ApiReviewPage>(
+      "/api/Review/GetReviews",
+      { params },
+    );
 
-  getReviews(): Review[] {
-    return readStorage<Review[]>(REVIEW_KEY, mockReviews);
-  },
-
-  searchReviews(filters: ReviewFilter = {}): Review[] {
-    let reviews = this.getReviews();
-
-    if (filters.keyword?.trim()) {
-      const keyword = filters.keyword.toLowerCase().trim();
-
-      reviews = reviews.filter((review) =>
-        `${review.code} ${review.counter} ${review.content}`
-          .toLowerCase()
-          .includes(keyword),
-      );
+    if (!data || !Array.isArray(data.items)) {
+      throw new Error("Dữ liệu lịch sử đánh giá không hợp lệ.");
     }
 
-    if (filters.counter) {
-      reviews = reviews.filter(
-        (review) => review.counter === filters.counter,
-      );
+    return data;
+  },
+
+  async submitReview(payload: SubmitReviewRequest): Promise<void> {
+    await axios.post("/api/Review/submit", payload);
+  },
+
+  async getTemplates(): Promise<ApiReviewTemplate[]> {
+    const { data } = await axios.get<ApiReviewTemplate[]>("/api/Review");
+
+    if (!Array.isArray(data)) {
+      throw new Error("Dữ liệu danh sách mẫu đánh giá không hợp lệ.");
     }
 
-    if (filters.startDate || filters.endDate) {
-      reviews = reviews.filter((review) => {
-        const reviewDate = normalizeDate(
-          review.reviewTime.split(" ")[0],
-        );
+    return data;
+  },
 
-        if (!reviewDate) {
-          return false;
-        }
+  async getTemplateById(id: number): Promise<ApiReviewTemplateDetail> {
+    const { data } = await axios.get<ApiReviewTemplateDetail>(
+      `/api/Review/${id}`,
+    );
 
-        if (filters.startDate && reviewDate < filters.startDate) {
-          return false;
-        }
-
-        if (filters.endDate && reviewDate > filters.endDate) {
-          return false;
-        }
-
-        return true;
-      });
+    if (!data || !Array.isArray(data.questions)) {
+      throw new Error("Dữ liệu chi tiết mẫu đánh giá không hợp lệ.");
     }
 
-    return reviews;
+    return data;
   },
 
-  getReviewById(id: number): Review | undefined {
-    return this.getReviews().find((item) => item.id === id);
+  async addTemplate(payload: SaveReviewTemplateRequest): Promise<void> {
+    await axios.post("/api/Review", payload);
   },
 
-  addReview(data: Omit<Review, "id">): Review {
-    const reviews = this.getReviews();
-
-    const nextId =
-      Math.max(0, ...reviews.map((item) => item.id)) + 1;
-
-    const newReview: Review = {
-      ...data,
-      id: nextId,
-    };
-
-    writeStorage(REVIEW_KEY, [...reviews, newReview]);
-
-    return newReview;
-  },
-
-  updateReview(
+  async updateTemplate(
     id: number,
-    data: Partial<Review>,
-  ): Review | undefined {
-    const reviews = this.getReviews();
-
-    const index = reviews.findIndex((item) => item.id === id);
-
-    if (index === -1) {
-      return undefined;
-    }
-
-    const updatedReview: Review = {
-      ...reviews[index],
-      ...data,
-      id,
-    };
-
-    reviews[index] = updatedReview;
-
-    writeStorage(REVIEW_KEY, reviews);
-
-    return updatedReview;
+    payload: SaveReviewTemplateRequest,
+  ): Promise<void> {
+    await axios.put(`/api/Review/${id}`, payload);
   },
 
-  deleteReview(id: number): void {
-    const reviews = this.getReviews();
-
-    writeStorage(
-      REVIEW_KEY,
-      reviews.filter((item) => Number(item.id) !== Number(id)),
-    );
+  async deleteTemplate(id: number): Promise<void> {
+    await axios.delete(`/api/Review/${id}`);
   },
 
-  // =====================================
-  // MẪU ĐÁNH GIÁ (LOCAL STORAGE)
-  // =====================================
-
-  getTemplates(): ReviewTemplate[] {
-    return readStorage<ReviewTemplate[]>(
-      TEMPLATE_KEY,
-      mockReviewTemplates,
-    );
-  },
-
-  searchTemplates(
-    filters: ReviewTemplateFilter = {},
-  ): ReviewTemplate[] {
-    let templates = this.getTemplates();
-
-    if (filters.keyword?.trim()) {
-      const keyword = filters.keyword.toLowerCase().trim();
-
-      templates = templates.filter((item) =>
-        `${item.code} ${item.name} ${item.content}`
-          .toLowerCase()
-          .includes(keyword),
-      );
-    }
-
-    if (filters.counter) {
-      templates = templates.filter(
-        (item) =>
-          item.counter === filters.counter ||
-          item.counter === "Tất cả quầy",
-      );
-    }
-
-    return templates;
-  },
-
-  getTemplateById(id: number): ReviewTemplate | undefined {
-    return this.getTemplates().find(
-      (item) => Number(item.id) === Number(id),
-    );
-  },
-
-  addTemplate(data: Omit<ReviewTemplate, "id">): ReviewTemplate {
-    const templates = this.getTemplates();
-
-    const nextId =
-      Math.max(0, ...templates.map((item) => Number(item.id) || 0)) + 1;
-
-    const newTemplate: ReviewTemplate = {
-      ...data,
-      id: nextId,
-    };
-
-    writeStorage(TEMPLATE_KEY, [...templates, newTemplate]);
-
-    return newTemplate;
-  },
-
-  updateTemplate(
-    id: number,
-    data: Partial<ReviewTemplate>,
-  ): ReviewTemplate | undefined {
-    const templates = this.getTemplates();
-
-    const index = templates.findIndex(
-      (item) => Number(item.id) === Number(id),
-    );
-
-    if (index === -1) {
-      return undefined;
-    }
-
-    const updatedTemplate: ReviewTemplate = {
-      ...templates[index],
-      ...data,
-      id: templates[index].id,
-      code: templates[index].code,
-    };
-
-    templates[index] = updatedTemplate;
-
-    writeStorage(TEMPLATE_KEY, templates);
-
-    return updatedTemplate;
-  },
-
-  deleteTemplate(id: number): void {
-    this.deleteManyTemplates([id]);
-  },
-
-  // Trả về số lượng mẫu thực tế đã xóa
-  deleteManyTemplates(ids: Array<number | string>): number {
-    if (!Array.isArray(ids) || ids.length === 0) {
-      return 0;
-    }
-
-    const selectedIds = new Set(
-      ids
-        .map((id) => Number(id))
-        .filter((id) => Number.isFinite(id)),
-    );
-
-    if (selectedIds.size === 0) {
-      return 0;
-    }
-
-    const templates = this.getTemplates();
-
-    const updatedTemplates = templates.filter(
-      (item) => !selectedIds.has(Number(item.id)),
-    );
-
-    const deletedCount = templates.length - updatedTemplates.length;
-
-    if (deletedCount === 0) {
-      return 0;
-    }
-
-    writeStorage(TEMPLATE_KEY, updatedTemplates);
-
-    const savedTemplates = this.getTemplates();
-
-    const remainingSelected = savedTemplates.some((item) =>
-      selectedIds.has(Number(item.id)),
-    );
-
-    if (remainingSelected) {
-      throw new Error(
-        "Một số mẫu đánh giá chưa được xóa khỏi Local Storage",
-      );
-    }
-
-    return deletedCount;
+  async deleteManyTemplates(ids: number[]): Promise<void> {
+    await axios.post("/api/Review/delete-many", { ids });
   },
 };

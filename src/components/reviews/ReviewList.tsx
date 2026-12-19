@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Table,
   Input,
@@ -33,6 +33,7 @@ interface ReviewItem {
   counter: string;
   time: string;
   content: string;
+  rating: string;
 }
 
 const ratingQuestions = [
@@ -43,16 +44,18 @@ const ratingQuestions = [
 ];
 
 const ratingOptions = [
-  { label: "Tệ", value: "bad" },
-  { label: "Bình thường", value: "normal" },
-  { label: "Tốt", value: "good" },
-  { label: "Rất tốt", value: "veryGood" },
+  { label: "Tệ", value: 1 },
+  { label: "Bình thường", value: 2 },
+  { label: "Tốt", value: 3 },
+  { label: "Rất tốt", value: 4 },
 ];
 
 const ReviewList = () => {
   const [data, setData] = useState<ReviewItem[]>([]);
   const [counters, setCounters] = useState<ApiCounterItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingCounters, setLoadingCounters] = useState(false);
+  const [totalPages, setTotalPages] = useState(0);
 
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [searchText, setSearchText] = useState("");
@@ -63,87 +66,85 @@ const ReviewList = () => {
   const [detail, setDetail] = useState<ReviewItem | null>(null);
 
   const [openReviewForm, setOpenReviewForm] = useState(false);
-  const [ratings, setRatings] = useState<Record<string, string>>({
-    "Thời gian xử lý": "normal",
-    "Thái độ nhân viên": "normal",
-    "Vật chất trang thiết bị": "normal",
-    "Mức độ hài lòng của bạn": "normal",
-  });
-
-  // Lấy danh sách đánh giá từ reviewService.
-  // Hiện tại reviewService đọc dữ liệu đánh giá từ Local Storage
-  // vì backend chưa có API lấy lịch sử đánh giá.
-  const loadReviews = () => {
-    try {
-      const reviews = reviewService.searchReviews();
-
-      const mappedData: ReviewItem[] = reviews.map((item) => ({
-        key: item.id,
-        code: item.code,
-        counter: item.counter,
-        time: item.reviewTime,
-        content: item.content,
-      }));
-
-      setData(mappedData);
-    } catch (error) {
-      console.error("Lỗi tải danh sách đánh giá:", error);
-      message.error("Không thể tải danh sách đánh giá");
-    }
-  };
+  const [ticketNumber, setTicketNumber] = useState("");
+  const [serviceDate, setServiceDate] = useState<Dayjs | null>(null);
+  const [counterIds, setCounterIds] = useState<string[]>([]);
+  const [ratings, setRatings] = useState<Record<string, number>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const requestId = useRef(0);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Lấy danh sách quầy từ API backend.
-  const loadCounters = async () => {
+  const loadCounters = useCallback(async () => {
+    setLoadingCounters(true);
     try {
       const result = await reviewService.getApiCounters();
       setCounters(result);
     } catch (error) {
       console.error("Lỗi tải danh sách quầy:", error);
-      message.error("Không thể tải danh sách quầy từ máy chủ");
+      message.error(
+        error instanceof Error
+          ? error.message
+          : "Không thể tải danh sách quầy từ máy chủ",
+      );
+    } finally {
+      setLoadingCounters(false);
     }
-  };
-
-  useEffect(() => {
-    loadReviews();
-    loadCounters();
   }, []);
 
-  // Lọc dữ liệu đánh giá.
-  const filteredData = data.filter((item) => {
-    const keyword = searchText.trim().toLowerCase();
+  useEffect(() => {
+    void loadCounters();
+  }, [loadCounters]);
 
-    const matchSearch =
-      !keyword ||
-      item.code.toLowerCase().includes(keyword) ||
-      item.counter.toLowerCase().includes(keyword) ||
-      item.content.toLowerCase().includes(keyword);
+  useEffect(() => {
+    const id = ++requestId.current;
+    setLoading(true);
 
-    const matchCounter = counter === "all" || item.counter === counter;
+    reviewService
+      .getReviewPage({
+        page,
+        pageSize,
+        code: searchText.trim() || undefined,
+        counter: counter === "all" ? undefined : counter,
+        startDate: dateRange?.[0],
+        endDate: dateRange?.[1],
+      })
+      .then((result) => {
+        if (id !== requestId.current) return;
+        setData(
+          result.items.map((item) => ({
+            key: item.id,
+            code: item.code,
+            counter: item.counter,
+            time: item.reviewTime,
+            content: item.content,
+            rating: item.rating,
+          })),
+        );
+        // This endpoint's `total` currently contains the number of pages.
+        setTotalPages(Math.max(0, Number(result.total) || 0));
+      })
+      .catch((error: unknown) => {
+        if (id !== requestId.current) return;
+        console.error("Lỗi tải danh sách đánh giá:", error);
+        message.error(
+          error instanceof Error
+            ? error.message
+            : "Không thể tải danh sách đánh giá",
+        );
+      })
+      .finally(() => {
+        if (id === requestId.current) setLoading(false);
+      });
 
-    let matchDate = true;
-
-    if (dateRange) {
-      const datePart = item.time.split(" ")[0];
-      const parts = datePart.split("/");
-
-      if (parts.length === 3) {
-        const reviewDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-        matchDate =
-          reviewDate >= dateRange[0] && reviewDate <= dateRange[1];
-      } else {
-        matchDate = false;
-      }
-    }
-
-    return matchSearch && matchCounter && matchDate;
-  });
-
-  const startIndex = (page - 1) * pageSize;
-  const pageData = filteredData.slice(startIndex, startIndex + pageSize);
+    return () => {
+      requestId.current += 1;
+    };
+  }, [page, pageSize, searchText, counter, dateRange, refreshKey]);
 
   const columns: ColumnsType<ReviewItem> = [
     {
-      title: "STT đánh giá",
+      title: "Mã mẫu đánh giá",
       dataIndex: "code",
       width: "22%",
     },
@@ -184,11 +185,8 @@ const ReviewList = () => {
     onChange: (keys: React.Key[]) => setSelectedRowKeys(keys),
   };
 
-  const handleRatingChange = (question: string, value: string) => {
-    setRatings((prev) => ({
-      ...prev,
-      [question]: value,
-    }));
+  const handleRatingChange = (question: string, value: number) => {
+    setRatings((prev) => ({ ...prev, [question]: value }));
   };
 
   const handleDateChange = (
@@ -207,20 +205,58 @@ const ReviewList = () => {
     setPage(1);
   };
 
-  const handleSubmitReview = () => {
+  const handleSubmitReview = async () => {
     const completed = ratingQuestions.every(
       (question) => ratings[question],
     );
+
+    if (!ticketNumber.trim() || !serviceDate || counterIds.length === 0) {
+      message.warning("Vui lòng nhập số thứ tự, ngày dịch vụ và chọn quầy");
+      return;
+    }
 
     if (!completed) {
       message.warning("Vui lòng hoàn thành thông tin đánh giá");
       return;
     }
 
-    // Chưa có API POST đánh giá trong Swagger hiện tại.
-    message.warning(
-      "Backend hiện chưa cung cấp API gửi đánh giá. Thông tin chưa được lưu.",
-    );
+    const numericCounterIds = counterIds.map(Number);
+    if (numericCounterIds.some((id) => !Number.isFinite(id))) {
+      message.error("Mã quầy không hợp lệ");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await reviewService.submitReview({
+        ticketNumber: ticketNumber.trim(),
+        serviceDate: serviceDate.format("YYYY-MM-DD"),
+        counterIds: numericCounterIds,
+        ratings: {
+          processingTime: ratings["Thời gian xử lý"],
+          staffAttitude: ratings["Thái độ nhân viên"],
+          facilities: ratings["Vật chất trang thiết bị"],
+          satisfaction: ratings["Mức độ hài lòng của bạn"],
+        },
+      });
+      message.success("Gửi đánh giá thành công");
+      setOpenReviewForm(false);
+      setTicketNumber("");
+      setServiceDate(null);
+      setCounterIds([]);
+      setRatings({});
+      setPage(1);
+      setRefreshKey((current) => current + 1);
+    } catch (error) {
+      console.error("Lỗi gửi đánh giá:", error);
+      message.error(
+        error instanceof Error
+          ? error.message
+          : "Không thể gửi đánh giá",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -229,7 +265,7 @@ const ReviewList = () => {
         <div className={styles.filterItem}>
           <label>Tìm kiếm</label>
           <Input
-            placeholder="Tìm kiếm"
+            placeholder="Mã mẫu đánh giá"
             prefix={<SearchOutlined />}
             value={searchText}
             onChange={(e) => {
@@ -248,7 +284,7 @@ const ReviewList = () => {
               setCounter(value);
               setPage(1);
             }}
-            loading={loading}
+            loading={loadingCounters}
             options={[
               { label: "Tất cả", value: "all" },
               ...counters.map((item) => ({
@@ -275,7 +311,7 @@ const ReviewList = () => {
         <Table
           rowKey="key"
           columns={columns}
-          dataSource={pageData}
+          dataSource={data}
           loading={loading}
           rowSelection={rowSelection}
           pagination={false}
@@ -308,7 +344,7 @@ const ReviewList = () => {
         <Pagination
           current={page}
           pageSize={pageSize}
-          total={filteredData.length}
+          total={totalPages * pageSize}
           onChange={setPage}
           showSizeChanger={false}
           itemRender={(_, type, originalElement) => {
@@ -352,7 +388,8 @@ const ReviewList = () => {
                 </label>
                 <Input
                   placeholder="Nhập số thứ tự của bạn"
-                  defaultValue="2010001"
+                  value={ticketNumber}
+                  onChange={(event) => setTicketNumber(event.target.value)}
                 />
               </div>
 
@@ -365,6 +402,8 @@ const ReviewList = () => {
                   placeholder="Chọn ngày"
                   format="DD/MM/YYYY"
                   suffixIcon={<CalendarOutlined />}
+                  value={serviceDate}
+                  onChange={setServiceDate}
                 />
               </div>
 
@@ -376,22 +415,14 @@ const ReviewList = () => {
                   mode="multiple"
                   className={styles.reviewCounter}
                   placeholder="Chọn quầy dịch vụ"
+                  value={counterIds}
+                  loading={loadingCounters}
+                  onChange={setCounterIds}
                   options={counters.map((item) => ({
                     label: item.name,
-                    value: item.name,
+                    value: item.id,
                   }))}
                 />
-              </div>
-
-              <div className={styles.handlerSection}>
-                <label>Người xử lý</label>
-                <div className={styles.handlerInfo}>
-                  <div className={styles.handlerAvatar}>NA</div>
-                  <div>
-                    <strong>Nguyễn Văn A</strong>
-                    <span>Khám tổng quát</span>
-                  </div>
-                </div>
               </div>
             </div>
 
@@ -438,6 +469,7 @@ const ReviewList = () => {
               type="primary"
               className={styles.submitReview}
               onClick={handleSubmitReview}
+              loading={submitting}
             >
               Gửi đánh giá
             </Button>
@@ -456,7 +488,7 @@ const ReviewList = () => {
         {detail && (
           <div className={styles.detailContent}>
             <p>
-              <b>STT đánh giá:</b> {detail.code}
+              <b>Mã mẫu đánh giá:</b> {detail.code}
             </p>
             <p>
               <b>Quầy dịch vụ:</b> {detail.counter}
@@ -466,6 +498,9 @@ const ReviewList = () => {
             </p>
             <p>
               <b>Nội dung:</b> {detail.content}
+            </p>
+            <p>
+              <b>Mức đánh giá:</b> {detail.rating}
             </p>
           </div>
         )}
